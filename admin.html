@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="SocialPulse Admin Console — Manage customer accounts, subscription tiers, payments, invoices, and automated welcome & reminder emails.">
+  <meta name="theme-color" content="#0a0e1a">
+  <title>SocialPulse Admin — Accounts, Payments &amp; Email Center</title>
+
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🛡️</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+  <link rel="stylesheet" href="admin.css">
+  <script src="auth.js" defer></script>
+  <script src="admin.js" defer></script>
+</head>
+<body class="theme-dark">
+  <!-- ======================================================================= -->
+  <!-- SUPER ADMIN LOGIN GATE (#adm-auth-gate)                                 -->
+  <!-- ======================================================================= -->
+  <div id="adm-auth-gate" class="adm-auth-gate" role="dialog" aria-modal="true" aria-labelledby="adm-gate-title">
+    <div class="adm-auth-card">
+      <div class="adm-brand" style="padding:0;margin-bottom:14px;">
+        <span class="adm-brand-icon"><i data-lucide="shield-check"></i></span>
+        <div>
+          <div id="adm-gate-title" class="adm-brand-title">SocialPulse Super Admin</div>
+          <div class="adm-brand-sub">Restricted Control Plane</div>
+        </div>
+      </div>
+      <p style="margin:0 0 16px;font-size:0.84rem;color:var(--adm-text-sub);">
+        Sign in with your Super Admin credentials to manage customer accounts, SaaS tiers, payment gateways &amp; lifecycle emails.
+      </p>
+      <form id="adm-login-form" class="adm-form">
+        <div class="adm-field">
+          <label for="adm-login-email">Super Admin Email</label>
+          <input type="email" id="adm-login-email" class="adm-input" placeholder="admin@socialpulse.io" required>
+        </div>
+        <div class="adm-field">
+          <label for="adm-login-password">Password</label>
+          <input type="password" id="adm-login-password" class="adm-input" placeholder="Enter Super Admin password" required>
+        </div>
+        <div id="adm-login-error" class="adm-auth-error" hidden></div>
+        <button type="submit" class="adm-btn adm-btn-primary" style="justify-content:center;">
+          <i data-lucide="lock"></i><span>Unlock Admin Console</span>
+        </button>
+        <button type="button" id="btn-fill-superadmin" class="adm-btn adm-btn-outline" style="justify-content:center;font-size:0.78rem;">
+          Use Demo Super Admin (admin@socialpulse.io)
+        </button>
+      </form>
+      <div style="margin-top:14px;text-align:center;font-size:0.8rem;color:var(--adm-text-sub);">
+        <a href="landing.html" style="color:var(--adm-blue);">← Back to SocialPulse Home</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="adm-layout" id="adm-layout" hidden>
+    <!-- ===================================================================== -->
+    <!-- ADMIN SIDEBAR                                                         -->
+    <!-- ===================================================================== -->
+    <aside class="adm-sidebar" aria-label="Admin Navigation">
+      <div class="adm-brand">
+        <span class="adm-brand-icon"><i data-lucide="shield-check"></i></span>
+        <div>
+          <div class="adm-brand-title">SocialPulse</div>
+          <div class="adm-brand-sub">Admin Console</div>
+        </div>
+      </div>
+
+      <nav class="adm-nav" role="navigation" aria-label="Admin Sections">
+        <button type="button" class="adm-nav-item active" data-adm-view="overview">
+          <i data-lucide="layout-dashboard"></i><span>Overview</span>
+        </button>
+        <button type="button" class="adm-nav-item" data-adm-view="customers">
+          <i data-lucide="users"></i><span>Customer Accounts</span>
+          <span class="adm-nav-badge" id="badge-customers-count">0</span>
+        </button>
+        <button type="button" class="adm-nav-item" data-adm-view="payments">
+          <i data-lucide="credit-card"></i><span>Payments &amp; Billing</span>
+          <span class="adm-nav-badge warn" id="badge-pastdue-count">0</span>
+        </button>
+        <button type="button" class="adm-nav-item" data-adm-view="tiers">
+          <i data-lucide="layers"></i><span>Tiers &amp; Pricing</span>
+          <span class="adm-nav-badge" id="badge-tiers-count">3</span>
+        </button>
+        <button type="button" class="adm-nav-item" data-adm-view="emails">
+          <i data-lucide="mail"></i><span>Email Center</span>
+          <span class="adm-nav-badge" id="badge-emails-count">0</span>
+        </button>
+        <button type="button" class="adm-nav-item" data-adm-view="platform">
+          <i data-lucide="server"></i><span>Platform Health</span>
+        </button>
+      </nav>
+
+      <div class="adm-sidebar-foot">
+        <div class="adm-quick-links">
+          <a href="index.html" class="adm-ext-link"><i data-lucide="layout-grid"></i><span>Open Customer App</span></a>
+          <a href="landing.html" class="adm-ext-link"><i data-lucide="globe"></i><span>Open Landing Page</span></a>
+          <button type="button" id="btn-adm-logout" class="adm-ext-link" style="background:none;cursor:pointer;font-family:inherit;color:var(--adm-red);">
+            <i data-lucide="log-out"></i><span>Sign Out (Super Admin)</span>
+          </button>
+        </div>
+
+        <div class="adm-theme-switcher" id="adm-theme-switcher" role="group" aria-label="Theme mode">
+          <button type="button" class="adm-theme-btn active" data-theme-mode="dark" title="Dark Mode"><i data-lucide="moon"></i><span>Dark</span></button>
+          <button type="button" class="adm-theme-btn" data-theme-mode="light" title="Light Mode"><i data-lucide="sun"></i><span>Light</span></button>
+          <button type="button" class="adm-theme-btn" data-theme-mode="auto" title="Auto Mode"><i data-lucide="monitor"></i><span>Auto</span></button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ===================================================================== -->
+    <!-- MAIN ADMIN WORKSPACE                                                  -->
+    <!-- ===================================================================== -->
+    <main class="adm-main">
+      <!-- Top Bar -->
+      <header class="adm-topbar">
+        <div>
+          <h1 id="adm-page-title" class="adm-page-title">Executive Overview</h1>
+          <p id="adm-page-sub" class="adm-page-sub">Real-time SaaS revenue, customer accounts, billing &amp; email operations</p>
+        </div>
+        <div class="adm-topbar-actions">
+          <button type="button" id="btn-adm-quick-email" class="adm-btn adm-btn-outline">
+            <i data-lucide="send"></i><span>Send Email</span>
+          </button>
+          <button type="button" id="btn-adm-add-customer" class="adm-btn adm-btn-primary">
+            <i data-lucide="user-plus"></i><span>Add Customer</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- VIEW 1: OVERVIEW -->
+      <section class="adm-view active" id="adm-view-overview">
+        <div style="display:flex;justify-content:flex-end;margin-bottom:12px;">
+          <select id="overview-currency-view" class="adm-select" aria-label="Overview display currency">
+            <option value="USD">Display Currency: USD ($)</option>
+            <option value="NGN">Display Currency: NGN (₦)</option>
+          </select>
+        </div>
+        <div id="adm-overview-kpis" class="adm-kpi-grid"></div>
+
+        <div class="adm-two-col">
+          <div class="adm-card">
+            <div class="adm-card-head">
+              <h2><i data-lucide="layers"></i> Subscription Tier Breakdown</h2>
+              <span class="adm-tag">Live MRR</span>
+            </div>
+            <div id="adm-tier-breakdown" class="adm-tier-breakdown"></div>
+          </div>
+
+          <div class="adm-card">
+            <div class="adm-card-head">
+              <h2><i data-lucide="bell-ring"></i> Action Required &amp; Recent Activity</h2>
+              <span class="adm-tag">Admin Alerts</span>
+            </div>
+            <div id="adm-alerts-list" class="adm-alerts-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: CUSTOMER ACCOUNTS -->
+      <section class="adm-view" id="adm-view-customers" hidden>
+        <div class="adm-card adm-filter-bar">
+          <input type="search" id="cust-search" class="adm-input" placeholder="Search customer name, email, or company...">
+          <select id="cust-filter-tier" class="adm-select" aria-label="Filter by tier">
+            <option value="all">All Tiers</option>
+            <option value="individual">Individual</option>
+            <option value="standard">Standard</option>
+            <option value="platinum">Platinum</option>
+          </select>
+          <select id="cust-filter-status" class="adm-select" aria-label="Filter by status">
+            <option value="all">All Statuses</option>
+            <option value="active">Active</option>
+            <option value="trialing">Trialing</option>
+            <option value="past_due">Past Due</option>
+            <option value="suspended">Suspended</option>
+          </select>
+          <button type="button" id="btn-export-customers-csv" class="adm-btn adm-btn-outline">
+            <i data-lucide="download"></i><span>Export Customers CSV</span>
+          </button>
+        </div>
+
+        <div class="adm-card adm-table-card">
+          <table class="adm-table">
+            <thead>
+              <tr>
+                <th>Customer</th>
+                <th>Plan Tier</th>
+                <th>Status</th>
+                <th>Usage (Accts / Posts)</th>
+                <th>MRR</th>
+                <th>Next Billing</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="adm-customers-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- VIEW 3: PAYMENTS & BILLING -->
+      <section class="adm-view" id="adm-view-payments" hidden>
+        <div id="adm-payment-kpis" class="adm-kpi-grid"></div>
+
+        <!-- Payment Gateway Integrations -->
+        <div class="adm-card" style="margin-bottom:16px;">
+          <div class="adm-card-head">
+            <h2><i data-lucide="plug-zap"></i> Payment Gateway Integrations</h2>
+            <span class="adm-tag" id="adm-active-gw-tag">2 Connected</span>
+          </div>
+          <div id="adm-payment-gateways-grid" class="adm-pay-gw-grid"></div>
+        </div>
+
+        <div class="adm-card adm-filter-bar" style="justify-content:space-between;">
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <select id="pay-filter-status" class="adm-select" aria-label="Filter payments by status">
+              <option value="all">All Invoices</option>
+              <option value="succeeded">Succeeded</option>
+              <option value="past_due">Past Due</option>
+              <option value="failed">Failed</option>
+              <option value="refunded">Refunded</option>
+            </select>
+            <select id="pay-currency-view" class="adm-select" aria-label="Display currency">
+              <option value="USD">USD ($)</option>
+              <option value="NGN">NGN (₦)</option>
+            </select>
+          </div>
+          <button type="button" id="btn-export-billing-csv" class="adm-btn adm-btn-outline">
+            <i data-lucide="download"></i><span>Export Billing CSV</span>
+          </button>
+        </div>
+
+        <div class="adm-card adm-table-card">
+          <table class="adm-table">
+            <thead>
+              <tr>
+                <th>Invoice</th>
+                <th>Customer</th>
+                <th>Plan</th>
+                <th>Amount</th>
+                <th>Method</th>
+                <th>Date</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="adm-payments-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- VIEW 4: EMAIL CENTER & AUTOMATIONS -->
+      <section class="adm-view" id="adm-view-emails" hidden>
+        <div class="adm-two-col">
+          <!-- Left: Automated Triggers -->
+          <div class="adm-card">
+            <div class="adm-card-head">
+              <h2><i data-lucide="zap"></i> Automated Lifecycle Emails</h2>
+              <span class="adm-tag">Auto-Triggers</span>
+            </div>
+            <div id="adm-email-automations" class="adm-automations-list"></div>
+          </div>
+
+          <!-- Right: Compose & Send Email -->
+          <div class="adm-card">
+            <div class="adm-card-head">
+              <h2><i data-lucide="mail-plus"></i> Send Welcome / Reminder / Custom Email</h2>
+            </div>
+            <form id="adm-email-form" class="adm-form">
+              <div class="adm-form-row">
+                <div class="adm-field">
+                  <label for="email-recipient">Recipient</label>
+                  <select id="email-recipient" class="adm-select"></select>
+                </div>
+                <div class="adm-field">
+                  <label for="email-template">Email Template</label>
+                  <select id="email-template" class="adm-select">
+                    <option value="welcome">Welcome Email (New Sign-Up)</option>
+                    <option value="reminder">Payment Reminder (Upcoming Renewal)</option>
+                    <option value="dunning">Failed Payment / Dunning Notice</option>
+                    <option value="trial_expiring">Trial Expiring Soon (48h Left)</option>
+                    <option value="receipt">Plan Upgrade / Payment Receipt</option>
+                    <option value="custom">Custom Admin Message</option>
+                  </select>
+                </div>
+              </div>
+              <div class="adm-field">
+                <label for="email-subject">Subject Line</label>
+                <input type="text" id="email-subject" class="adm-input" required>
+              </div>
+              <div class="adm-field">
+                <label for="email-body">Message Body</label>
+                <textarea id="email-body" class="adm-textarea" rows="6" required></textarea>
+              </div>
+              <div style="display:flex;justify-content:flex-end;gap:10px;">
+                <button type="submit" class="adm-btn adm-btn-primary">
+                  <i data-lucide="send"></i><span>Send Email Now</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <!-- Sent Email Log -->
+        <div class="adm-card adm-table-card" style="margin-top:16px;">
+          <div class="adm-card-head" style="padding:16px 18px 8px;">
+            <h2><i data-lucide="history"></i> Sent Email History</h2>
+            <span class="adm-tag" id="adm-email-log-count">0 Sent</span>
+          </div>
+          <table class="adm-table">
+            <thead>
+              <tr>
+                <th>Sent At</th>
+                <th>Recipient</th>
+                <th>Template</th>
+                <th>Subject</th>
+                <th>Delivery</th>
+              </tr>
+            </thead>
+            <tbody id="adm-emails-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- VIEW 5: SUBSCRIPTION TIERS & PRICING -->
+      <section class="adm-view" id="adm-view-tiers" hidden>
+        <div class="adm-card adm-filter-bar" style="justify-content:space-between;">
+          <div>
+            <strong style="font-size:0.95rem;">Live SaaS Plans &amp; Pricing Controls</strong>
+            <div style="font-size:0.8rem;color:var(--adm-text-sub);">Changes here automatically sync to Customer Accounts and the public Landing Page.</div>
+          </div>
+          <button type="button" id="btn-adm-add-tier" class="adm-btn adm-btn-primary">
+            <i data-lucide="plus"></i><span>Add New Tier</span>
+          </button>
+        </div>
+        <div id="adm-tiers-grid" class="adm-tiers-grid"></div>
+      </section>
+
+      <!-- VIEW 6: PLATFORM HEALTH -->
+      <section class="adm-view" id="adm-view-platform" hidden>
+        <div id="adm-platform-kpis" class="adm-kpi-grid"></div>
+        <div class="adm-card">
+          <div class="adm-card-head">
+            <h2><i data-lucide="activity"></i> Connected Networks &amp; OAuth Gateways</h2>
+            <span class="adm-tag">99.98% Uptime</span>
+          </div>
+          <div id="adm-gateways-grid" class="adm-gateways-grid"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ADD CUSTOMER MODAL -->
+  <div id="adm-add-customer-modal" class="adm-modal" role="dialog" aria-modal="true" hidden>
+    <div class="adm-modal-backdrop"></div>
+    <div class="adm-modal-card">
+      <div class="adm-modal-head">
+        <h2>Add Customer Account</h2>
+        <button type="button" class="adm-modal-close" data-close-modal="adm-add-customer-modal" aria-label="Close"><i data-lucide="x"></i></button>
+      </div>
+      <form id="adm-add-customer-form" class="adm-form" style="padding:18px 22px;">
+        <div class="adm-field">
+          <label for="new-cust-name">Full Name</label>
+          <input type="text" id="new-cust-name" class="adm-input" placeholder="Jordan Lee" required>
+        </div>
+        <div class="adm-field">
+          <label for="new-cust-company">Company / Workspace</label>
+          <input type="text" id="new-cust-company" class="adm-input" placeholder="Apex Media Group" required>
+        </div>
+        <div class="adm-field">
+          <label for="new-cust-email">Work Email</label>
+          <input type="email" id="new-cust-email" class="adm-input" placeholder="jordan@apexmedia.io" required>
+        </div>
+        <div class="adm-form-row">
+          <div class="adm-field">
+            <label for="new-cust-tier">Plan Tier</label>
+            <select id="new-cust-tier" class="adm-select">
+              <option value="individual">Individual ($19/mo)</option>
+              <option value="standard" selected>Standard ($59/mo)</option>
+              <option value="platinum">Platinum ($149/mo)</option>
+            </select>
+          </div>
+          <div class="adm-field">
+            <label for="new-cust-status">Initial Status</label>
+            <select id="new-cust-status" class="adm-select">
+              <option value="trialing">Trialing (14d)</option>
+              <option value="active">Active (Paid)</option>
+            </select>
+          </div>
+        </div>
+        <label class="adm-checkbox-row">
+          <input type="checkbox" id="new-cust-send-welcome" checked>
+          <span>Automatically send Welcome Email on creation</span>
+        </label>
+        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:6px;">
+          <button type="button" class="adm-btn adm-btn-outline" data-close-modal="adm-add-customer-modal">Cancel</button>
+          <button type="submit" class="adm-btn adm-btn-primary">Create Account</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- CREATE / EDIT TIER MODAL -->
+  <div id="adm-tier-modal" class="adm-modal" role="dialog" aria-modal="true" hidden>
+    <div class="adm-modal-backdrop"></div>
+    <div class="adm-modal-card" style="max-width:540px;">
+      <div class="adm-modal-head">
+        <h2 id="adm-tier-modal-title">Edit Subscription Tier</h2>
+        <button type="button" class="adm-modal-close" data-close-modal="adm-tier-modal" aria-label="Close"><i data-lucide="x"></i></button>
+      </div>
+      <form id="adm-tier-form" class="adm-form" style="padding:18px 22px;max-height:76vh;overflow-y:auto;">
+        <input type="hidden" id="tier-edit-id">
+        <div class="adm-form-row">
+          <div class="adm-field">
+            <label for="tier-name">Tier Name</label>
+            <input type="text" id="tier-name" class="adm-input" placeholder="e.g., Enterprise" required>
+          </div>
+          <div class="adm-field">
+            <label for="tier-ribbon">Badge / Ribbon (Optional)</label>
+            <input type="text" id="tier-ribbon" class="adm-input" placeholder="e.g., Most Popular">
+          </div>
+        </div>
+        <div class="adm-field">
+          <label for="tier-tagline">Tagline / Description</label>
+          <input type="text" id="tier-tagline" class="adm-input" placeholder="For agencies &amp; revenue teams..." required>
+        </div>
+        <div class="adm-form-row">
+          <div class="adm-field">
+            <label for="tier-monthly">Monthly Price ($ USD)</label>
+            <input type="number" id="tier-monthly" class="adm-input" min="0" step="1" required>
+          </div>
+          <div class="adm-field">
+            <label for="tier-annual">Annual Price ($/mo USD)</label>
+            <input type="number" id="tier-annual" class="adm-input" min="0" step="1" required>
+          </div>
+        </div>
+        <div class="adm-form-row">
+          <div class="adm-field">
+            <label for="tier-monthly-ngn">Monthly Price (₦ NGN)</label>
+            <input type="number" id="tier-monthly-ngn" class="adm-input" min="0" step="500" required>
+          </div>
+          <div class="adm-field">
+            <label for="tier-annual-ngn">Annual Price (₦/mo NGN)</label>
+            <input type="number" id="tier-annual-ngn" class="adm-input" min="0" step="500" required>
+          </div>
+        </div>
+        <div class="adm-form-row">
+          <div class="adm-field">
+            <label for="tier-accounts-limit">Social Accounts Limit</label>
+            <input type="text" id="tier-accounts-limit" class="adm-input" placeholder="e.g., 10 or Unlimited" required>
+          </div>
+          <div class="adm-field">
+            <label for="tier-seats-limit">Team Seats</label>
+            <input type="text" id="tier-seats-limit" class="adm-input" placeholder="e.g., 3 or 15+" required>
+          </div>
+        </div>
+        <div class="adm-field">
+          <label for="tier-features">Included Features (one per line)</label>
+          <textarea id="tier-features" class="adm-textarea" rows="5" required></textarea>
+        </div>
+        <label class="adm-checkbox-row">
+          <input type="checkbox" id="tier-popular">
+          <span>Highlight as Featured / Popular Tier</span>
+        </label>
+        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:6px;">
+          <button type="button" class="adm-btn adm-btn-outline" data-close-modal="adm-tier-modal">Cancel</button>
+          <button type="submit" class="adm-btn adm-btn-primary">Save Tier &amp; Sync Pricing</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- CONFIGURE PAYMENT GATEWAY MODAL -->
+  <div id="adm-gateway-modal" class="adm-modal" role="dialog" aria-modal="true" hidden>
+    <div class="adm-modal-backdrop"></div>
+    <div class="adm-modal-card">
+      <div class="adm-modal-head">
+        <h2 id="adm-gw-modal-title">Configure Payment Gateway</h2>
+        <button type="button" class="adm-modal-close" data-close-modal="adm-gateway-modal" aria-label="Close"><i data-lucide="x"></i></button>
+      </div>
+      <form id="adm-gateway-form" class="adm-form" style="padding:18px 22px;">
+        <input type="hidden" id="gw-edit-id">
+        <div class="adm-field">
+          <label for="gw-mode">Environment Mode</label>
+          <select id="gw-mode" class="adm-select">
+            <option value="live">Live Production</option>
+            <option value="sandbox">Sandbox / Test Mode</option>
+          </select>
+        </div>
+        <div class="adm-field">
+          <label for="gw-pub-key">Publishable / Public Key</label>
+          <input type="text" id="gw-pub-key" class="adm-input" placeholder="pk_live_..." required>
+        </div>
+        <div class="adm-field">
+          <label for="gw-sec-key">Secret API Key</label>
+          <input type="password" id="gw-sec-key" class="adm-input" placeholder="sk_live_..." required>
+        </div>
+        <div class="adm-field">
+          <label for="gw-webhook">Webhook Signing Secret</label>
+          <input type="text" id="gw-webhook" class="adm-input" placeholder="whsec_...">
+        </div>
+        <div id="gw-test-result" style="font-size:0.8rem;color:var(--adm-green);display:none;"></div>
+        <div style="display:flex;justify-content:space-between;gap:10px;margin-top:6px;">
+          <button type="button" id="btn-gw-test-ping" class="adm-btn adm-btn-outline">Test Webhook</button>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="adm-btn adm-btn-outline" data-close-modal="adm-gateway-modal">Cancel</button>
+            <button type="submit" class="adm-btn adm-btn-primary">Save &amp; Connect</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="adm-toast-container" class="adm-toast-container" aria-live="polite"></div>
+</body>
+</html>

@@ -1,0 +1,2520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="SocialPulse — All-in-one social media management platform for multi-platform scheduling, deep analytics, content intelligence, and real-time monitoring.">
+  <meta name="theme-color" content="#0a0e1a">
+  <title>SocialPulse — Social Media Management</title>
+
+  <!-- Favicon -->
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📊</text></svg>">
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Chart.js 4.x CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+
+  <!-- Stylesheet -->
+  <link rel="stylesheet" href="styles.css">
+
+  <!-- App Script (Deferred) -->
+  <script src="auth.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body class="theme-dark">
+  <div id="app" class="app-layout">
+    <!-- ========================================================================= -->
+    <!-- SIDEBAR NAVIGATION                                                        -->
+    <!-- ========================================================================= -->
+    <aside id="sidebar" class="sidebar" aria-label="Main Navigation">
+      <!-- Logo Area -->
+      <div class="sidebar-header">
+        <a href="#dashboard" class="sidebar-logo" aria-label="SocialPulse Home">
+          <div class="logo-icon-wrapper" aria-hidden="true">
+            <i data-lucide="activity" class="logo-icon"></i>
+          </div>
+          <span class="logo-text">SocialPulse</span>
+        </a>
+      </div>
+
+      <!-- Navigation Items with Collapsible Categories -->
+      <nav class="sidebar-nav custom-scrollbar" aria-label="Primary Navigation">
+        <!-- Section 1: Workspace -->
+        <div class="sidebar-section-group" id="group-workspace">
+          <button type="button" class="sidebar-section-header" data-section-toggle="workspace" aria-expanded="true" aria-controls="nav-group-workspace" title="Toggle Workspace section">
+            <span class="section-title-wrap">
+              <i data-lucide="chevron-down" class="section-chevron"></i>
+              <span class="sidebar-section-title">Workspace</span>
+            </span>
+            <span class="section-count-badge">5</span>
+          </button>
+          <div class="sidebar-section-content" id="nav-group-workspace">
+            <ul class="nav-list" role="menubar">
+              <li role="none">
+                <button type="button" class="nav-item active" data-view="dashboard" role="menuitem" aria-label="Dashboard" aria-current="page">
+                  <i data-lucide="layout-dashboard" class="nav-icon" aria-hidden="true"></i>
+                  <span class="nav-label">Dashboard</span>
+                </button>
+              </li>
+              <li role="none">
+                <button type="button" class="nav-item" data-view="composer" role="menuitem" aria-label="Compose and Schedule">
+                  <i data-lucide="edit-3" class="nav-icon" aria-hidden="true"></i>
+                  <span class="nav-label">Compose</span>
+                </button>
+              </li>
+              <li role="none">
+                <button type="button" class="nav-item" data-view="calendar" role="menuitem" aria-label="Content Calendar">
+                  <i data-lucide="calendar" class="nav-icon" aria-hidden="true"></i>
+                  <span class="nav-label">Calendar</span>
+                </button>
+              </li>
+              <li role="none">
+                <button type="button" class="nav-item" data-view="analytics" role="menuitem" aria-label="Analytics & Insights">
+                  <i data-lucide="bar-chart-3" class="nav-icon" aria-hidden="true"></i>
+                  <span class="nav-label">Analytics</span>
+                </button>
+              </li>
+              <li role="none">
+                <button type="button" class="nav-item" data-view="ads" role="menuitem" aria-label="Ad Manager">
+                  <i data-lucide="megaphone" class="nav-icon" aria-hidden="true"></i>
+                  <span class="nav-label">Ad Manager</span>
+                </button>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Section 2: Growth & AI -->
+        <div class="sidebar-section-group" id="group-growth">
+          <button type="button" class="sidebar-section-header" data-section-toggle="growth" aria-expanded="true" aria-controls="nav-group-growth" title="Toggle Growth & AI section">
+            <span class="section-title-wrap">
+              <i data-lucide="chevron-down" class="section-chevron"></i>
+              <span class="sidebar-section-title">Growth &amp; AI</span>
+            </span>
+            <span class="section-count-badge">6</span>
+          </button>
+          <div class="sidebar-section-content" id="nav-group-growth">
+            <ul class="nav-list" role="menubar">
+              <li role="none">
+                <button type="button" class="nav-item" data-view="scriptStudio" data-ci-tab="script" role="menuitem" aria-label="Idea to Video Script Studio">
+                  <i data-lucide="video" class="nav-icon" aria-hidden="true"></i>
+                  <span class="nav-label">Video Script Studio</span>
+                </button>
+              </li>
+              <li role="none">
+                <button type="button" class="nav-item" data-view="captionStudio" data-ci-tab="captions" role="menuitem" aria-label="Algorithm Caption Studio">
+                  <i data-lucide="sparkles" class="nav-icon" aria-hidden="true"></i>
+                  <span class="nav-label">Caption Studio</span>
+                </button>
+              </li>
+              <li role="none">
+                <button type="button" class="nav-item" data-view="bestTimes" role="menuitem" aria-label="Best Times to Post">
+                  <i data-lucide="clock" class="nav-icon" aria-hidden="true"></i>
+                  <span class="nav-label">Best Times</span>
+                </button>
+              </li>
+              <li role="none">
+                <button type="button" class="nav-item" data-view="contentIntel" data-ci-tab="ideas" role="menuitem" aria-label="Content AI & Intelligence">
+                  <i data-lucide="brain" class="nav-icon" aria-hidden="true"></i>
+                  <span class="nav-label">Content AI</span>
+                </button>
+              </li>
+              <li role="none">
+                <button type="button" class="nav-item" data-view="library" role="menuitem" aria-label="Content Library and Bulk Scheduler">
+                  <i data-lucide="library" class="nav-icon" aria-hidden="true"></i>
+                  <span class="nav-label">Content Library</span>
+                </button>
+              </li>
+              <li role="none">
+                <button type="button" class="nav-item" data-view="startPage" role="menuitem" aria-label="Start Page Link in Bio Builder">
+                  <i data-lucide="link-2" class="nav-icon" aria-hidden="true"></i>
+                  <span class="nav-label">Start Page (Bio)</span>
+                </button>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Section 3: Streams & Feeds -->
+        <div class="sidebar-section-group" id="group-feeds">
+          <button type="button" class="sidebar-section-header" data-section-toggle="feeds" aria-expanded="true" aria-controls="nav-group-feeds" title="Toggle Streams & Feeds section">
+            <span class="section-title-wrap">
+              <i data-lucide="chevron-down" class="section-chevron"></i>
+              <span class="sidebar-section-title">Streams &amp; Feeds</span>
+            </span>
+            <span class="section-count-badge">4</span>
+          </button>
+          <div class="sidebar-section-content" id="nav-group-feeds">
+            <ul class="nav-list" role="menubar">
+              <li role="none">
+                <button type="button" class="nav-item" data-view="inbox" role="menuitem" aria-label="Unified Social Inbox and Approvals">
+                  <i data-lucide="inbox" class="nav-icon" aria-hidden="true"></i>
+                  <span class="nav-label">Unified Inbox</span>
+                  <span id="sidebar-inbox-badge" class="nav-buzz-badge">0</span>
+                </button>
+              </li>
+              <li role="none">
+                <button type="button" class="nav-item" data-view="streams" role="menuitem" aria-label="Social Monitoring Streams">
+                  <i data-lucide="columns" class="nav-icon" aria-hidden="true"></i>
+                  <span class="nav-label">Streams</span>
+                </button>
+              </li>
+              <li role="none">
+                <button type="button" class="nav-item" data-view="socialListening" role="menuitem" aria-label="Social Listening and Buzz">
+                  <i data-lucide="radio" class="nav-icon" aria-hidden="true"></i>
+                  <span class="nav-label">Social Listening</span>
+                  <span id="sidebar-buzz-badge" class="nav-buzz-badge">0</span>
+                </button>
+              </li>
+              <li role="none">
+                <button type="button" class="nav-item" data-view="rssFeed" role="menuitem" aria-label="RSS Feed Reader">
+                  <i data-lucide="rss" class="nav-icon" aria-hidden="true"></i>
+                  <span class="nav-label">RSS Feeds</span>
+                </button>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </nav>
+
+      <!-- Bottom Section -->
+      <div class="sidebar-footer">
+        <!-- Connected Accounts Container (Collapsible Section) -->
+        <div class="connected-accounts-wrapper" id="group-accounts">
+          <div class="connected-accounts-header-row">
+            <button type="button" class="sidebar-section-header accounts-toggle-btn" data-section-toggle="accounts" aria-expanded="true" aria-controls="connected-accounts-collapse" title="Toggle Connected Accounts list">
+              <span class="section-title-wrap">
+                <i data-lucide="chevron-down" class="section-chevron" id="accounts-chevron"></i>
+                <span class="sidebar-section-title">Connected Accounts</span>
+              </span>
+              <span class="section-count-badge" id="sidebar-accounts-count">5</span>
+            </button>
+            <button type="button" id="btn-open-connect-modal" class="btn-connect-account-sm" title="Connect New Social Account" aria-label="Connect New Social Account">
+              <i data-lucide="plus"></i>
+            </button>
+          </div>
+          <div id="connected-accounts-collapse" class="sidebar-section-content">
+            <div id="connected-accounts" class="connected-accounts custom-scrollbar" aria-label="Connected social accounts list" aria-live="polite"></div>
+          </div>
+        </div>
+
+        <!-- Logged-in Customer Session & Plan Card -->
+        <div id="sidebar-user-card" class="sidebar-user-card">
+          <div class="sidebar-user-top">
+            <div class="sidebar-user-avatar" id="sidebar-user-avatar">SP</div>
+            <div class="sidebar-user-meta">
+              <div class="sidebar-user-name" id="sidebar-user-name">Demo Workspace</div>
+              <div class="sidebar-user-email" id="sidebar-user-email">demo@socialpulse.io</div>
+            </div>
+            <span class="user-plan-badge" id="sidebar-plan-badge">Platinum</span>
+          </div>
+          <div class="sidebar-user-actions">
+            <button type="button" id="btn-open-upgrade-plan" class="btn-user-action" title="Switch or Upgrade Plan">
+              <i data-lucide="sparkles"></i><span>Plan</span>
+            </button>
+            <a href="admin.html" class="btn-user-action" title="Super Admin Console">
+              <i data-lucide="shield"></i><span>Admin</span>
+            </a>
+            <button type="button" id="btn-customer-logout" class="btn-user-action danger" title="Log Out to Landing Page">
+              <i data-lucide="log-out"></i><span>Log Out</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Theme Mode Switcher: Dark / Light / Auto -->
+        <div id="theme-mode-switcher" class="theme-mode-switcher" role="group" aria-label="Theme mode">
+          <button type="button" class="theme-mode-btn active" data-theme-mode="dark" title="Dark Mode" aria-pressed="true">
+            <i data-lucide="moon" class="theme-icon" aria-hidden="true"></i>
+            <span>Dark</span>
+          </button>
+          <button type="button" class="theme-mode-btn" data-theme-mode="light" title="Light Mode" aria-pressed="false">
+            <i data-lucide="sun" class="theme-icon" aria-hidden="true"></i>
+            <span>Light</span>
+          </button>
+          <button type="button" class="theme-mode-btn" data-theme-mode="auto" title="Auto (Follow System)" aria-pressed="false">
+            <i data-lucide="monitor" class="theme-icon" aria-hidden="true"></i>
+            <span>Auto</span>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Backdrop for Mobile Sidebar -->
+    <div id="sidebar-backdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+
+    <!-- ========================================================================= -->
+    <!-- MAIN CONTENT AREA                                                         -->
+    <!-- ========================================================================= -->
+    <main id="main-content" class="main-content" role="main">
+      <!-- Mobile Top Navigation Bar (Visible only on <= 768px viewports) -->
+      <header class="mobile-topbar" aria-label="Mobile Navigation Bar">
+        <button type="button" id="mobile-menu-toggle" class="btn-icon" aria-label="Toggle navigation menu">
+          <i data-lucide="menu" aria-hidden="true"></i>
+        </button>
+        <div class="mobile-brand">
+          <i data-lucide="activity" class="mobile-logo-icon" aria-hidden="true"></i>
+          <span class="mobile-brand-name">SocialPulse</span>
+        </div>
+        <button type="button" id="mobile-compose-btn" class="btn-icon" aria-label="Create Post">
+          <i data-lucide="plus" aria-hidden="true"></i>
+        </button>
+      </header>
+
+      <!-- ======================================================================= -->
+      <!-- VIEW 1: DASHBOARD (#view-dashboard)                                     -->
+      <!-- ======================================================================= -->
+      <section class="view active" id="view-dashboard" aria-labelledby="heading-dashboard">
+        <!-- Header -->
+        <header class="view-header dashboard-header">
+          <div class="header-titles">
+            <h1 id="heading-dashboard" class="view-title">Dashboard</h1>
+            <p class="view-subtitle">High-level summary of your multi-channel social performance</p>
+          </div>
+          <div class="header-actions" style="position: relative; display: flex; align-items: center; gap: 10px;">
+            <span id="dashboard-streak-badge" class="streak-badge" title="Consecutive days publishing">🔥 0-Day Streak</span>
+            <button type="button" id="btn-dashboard-buzz" class="btn-buzz-bell" aria-label="Buzz & Trending Notifications" title="Buzz & Social Listening Notifications">
+              <i data-lucide="bell" aria-hidden="true"></i>
+              <span id="dashboard-buzz-badge" class="buzz-bell-badge">0</span>
+            </button>
+            <time id="dashboard-date" class="date-badge" aria-label="Current Date"></time>
+
+            <!-- Buzz & Trending Notification Popover -->
+            <div id="buzz-notif-popover" class="buzz-popover card" role="dialog" aria-label="Buzz Notifications" hidden>
+              <div class="buzz-popover-header">
+                <div class="buzz-popover-title">
+                  <i data-lucide="flame" style="width:15px;height:15px;color:#f97316;"></i>
+                  <span>Trending Buzz Alerts</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <button type="button" id="btn-buzz-mark-seen" class="btn-secondary btn-xs">Mark all seen</button>
+                  <button type="button" id="btn-buzz-close" class="btn-icon btn-xs" aria-label="Close buzz notifications">
+                    <i data-lucide="x"></i>
+                  </button>
+                </div>
+              </div>
+              <div id="buzz-popover-list" class="buzz-popover-list custom-scrollbar"></div>
+              <div class="buzz-popover-footer">
+                <button type="button" id="btn-open-social-listening" class="btn-primary btn-sm" style="width:100%;justify-content:center;">
+                  <i data-lucide="radio"></i>
+                  <span>Open Social Listening &amp; Topics</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <!-- KPI Cards Row -->
+        <div id="dashboard-kpis" class="kpi-grid">
+          <!-- KPI 1: Scheduled Posts -->
+          <article class="kpi-card" id="kpi-scheduled">
+            <div class="kpi-top">
+              <div class="kpi-icon-badge" aria-hidden="true">
+                <i data-lucide="calendar-clock"></i>
+              </div>
+              <span class="delta-badge" id="kpi-scheduled-delta">0%</span>
+            </div>
+            <div class="kpi-info">
+              <span class="kpi-label">Scheduled Posts</span>
+              <span class="kpi-value" id="kpi-scheduled-value">0</span>
+            </div>
+          </article>
+
+          <!-- KPI 2: Published Posts -->
+          <article class="kpi-card" id="kpi-published">
+            <div class="kpi-top">
+              <div class="kpi-icon-badge" aria-hidden="true">
+                <i data-lucide="send"></i>
+              </div>
+              <span class="delta-badge" id="kpi-published-delta">0%</span>
+            </div>
+            <div class="kpi-info">
+              <span class="kpi-label">Published Posts</span>
+              <span class="kpi-value" id="kpi-published-value">0</span>
+            </div>
+          </article>
+
+          <!-- KPI 3: Total Engagement -->
+          <article class="kpi-card" id="kpi-engagement">
+            <div class="kpi-top">
+              <div class="kpi-icon-badge" aria-hidden="true">
+                <i data-lucide="heart"></i>
+              </div>
+              <span class="delta-badge" id="kpi-engagement-delta">0%</span>
+            </div>
+            <div class="kpi-info">
+              <span class="kpi-label">Total Engagement</span>
+              <span class="kpi-value" id="kpi-engagement-value">0</span>
+            </div>
+          </article>
+
+          <!-- KPI 4: Follower Growth -->
+          <article class="kpi-card" id="kpi-followers">
+            <div class="kpi-top">
+              <div class="kpi-icon-badge" aria-hidden="true">
+                <i data-lucide="users"></i>
+              </div>
+              <span class="delta-badge" id="kpi-followers-delta">0%</span>
+            </div>
+            <div class="kpi-info">
+              <span class="kpi-label">Follower Growth</span>
+              <span class="kpi-value" id="kpi-followers-value">0</span>
+            </div>
+          </article>
+        </div>
+
+        <!-- Quick Stats Row (2 Columns) -->
+        <div class="dashboard-stats-grid">
+          <!-- Column 1: Recent Activity Feed -->
+          <section class="card stats-panel activity-panel" aria-labelledby="heading-activity">
+            <div class="panel-header">
+              <h2 id="heading-activity" class="panel-title">Recent Activity</h2>
+              <span class="panel-tag">Live Feed</span>
+            </div>
+            <div class="panel-body">
+              <ul id="activity-feed" class="feed-list" aria-live="polite"></ul>
+            </div>
+          </section>
+
+          <!-- Column 2: Platform Overview Mini Chart -->
+          <section class="card stats-panel chart-panel" aria-labelledby="heading-platform-overview">
+            <div class="panel-header">
+              <h2 id="heading-platform-overview" class="panel-title">Platform Overview</h2>
+              <span class="panel-tag">Audience Share</span>
+            </div>
+            <div class="panel-body chart-wrapper">
+              <canvas id="platform-overview-chart" aria-label="Platform distribution chart" role="img"></canvas>
+            </div>
+          </section>
+        </div>
+
+        <!-- Upcoming Events & Notifications Panel -->
+        <div class="dashboard-notifications-row">
+          <section class="card notifications-panel" aria-labelledby="heading-notif">
+            <div class="panel-header">
+              <div style="display:flex;align-items:center;gap:10px;">
+                <h2 id="heading-notif" class="panel-title">
+                  <i data-lucide="bell" style="width:16px;height:16px;"></i>
+                  Upcoming Events &amp; Reminders
+                </h2>
+                <span id="notif-badge" class="notif-count-badge" style="display:none;">0</span>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <button type="button" id="btn-mark-all-read" class="btn-secondary btn-xs" title="Mark all as read">Mark all read</button>
+                <button type="button" id="btn-open-add-event-dash" class="btn-primary btn-xs" title="Add a new event or reminder">
+                  <i data-lucide="plus"></i> Add Event
+                </button>
+              </div>
+            </div>
+            <div class="panel-body notif-panel-body">
+              <div id="dashboard-notifications" class="notif-list"></div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Floating Action Button for Quick Compose -->
+        <button type="button" id="fab-compose" class="fab-compose" aria-label="Create new post">
+          <i data-lucide="plus" aria-hidden="true"></i>
+        </button>
+      </section>
+
+      <!-- ======================================================================= -->
+      <!-- VIEW 2: COMPOSER (#view-composer)                                       -->
+      <!-- ======================================================================= -->
+      <section class="view" id="view-composer" aria-labelledby="heading-composer" hidden>
+        <!-- Header -->
+        <header class="view-header">
+          <div class="header-titles">
+            <h1 id="heading-composer" class="view-title">Compose &amp; Schedule</h1>
+            <p class="view-subtitle">Craft, format, and schedule updates across your social channels</p>
+          </div>
+        </header>
+
+        <!-- Composer Main Container -->
+        <div class="composer-container card">
+          <!-- Platform Selector Bar -->
+          <fieldset class="composer-section platform-selection">
+            <legend class="section-label">Select Platforms</legend>
+            <div id="platform-selector" class="platform-btn-group" role="group" aria-label="Social platform selector">
+              <button type="button" class="platform-btn active" data-platform="twitter" aria-pressed="true">
+                <i data-lucide="twitter" aria-hidden="true"></i>
+                <span>Twitter / X</span>
+              </button>
+              <button type="button" class="platform-btn" data-platform="instagram" aria-pressed="false">
+                <i data-lucide="instagram" aria-hidden="true"></i>
+                <span>Instagram</span>
+              </button>
+              <button type="button" class="platform-btn" data-platform="facebook" aria-pressed="false">
+                <i data-lucide="facebook" aria-hidden="true"></i>
+                <span>Facebook</span>
+              </button>
+              <button type="button" class="platform-btn" data-platform="linkedin" aria-pressed="false">
+                <i data-lucide="linkedin" aria-hidden="true"></i>
+                <span>LinkedIn</span>
+              </button>
+              <button type="button" class="platform-btn" data-platform="tiktok" aria-pressed="false">
+                <i data-lucide="video" aria-hidden="true"></i>
+                <span>TikTok</span>
+              </button>
+              <button type="button" class="platform-btn" data-platform="threads" aria-pressed="false">
+                <i data-lucide="at-sign" aria-hidden="true"></i>
+                <span>Threads</span>
+              </button>
+              <button type="button" class="platform-btn" data-platform="bluesky" aria-pressed="false">
+                <i data-lucide="cloud" aria-hidden="true"></i>
+                <span>Bluesky</span>
+              </button>
+              <button type="button" class="platform-btn" data-platform="youtube" aria-pressed="false">
+                <i data-lucide="youtube" aria-hidden="true"></i>
+                <span>YouTube</span>
+              </button>
+            </div>
+          </fieldset>
+
+          <!-- Text Editor Area -->
+          <div class="composer-section editor-section">
+            <label for="compose-text" class="visually-hidden">Post Content</label>
+            <textarea id="compose-text" class="compose-textarea" placeholder="What's on your mind?" rows="6"></textarea>
+
+            <div class="editor-meta-bar">
+              <span id="char-counter" class="char-counter" aria-live="polite">0 / 280</span>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <button type="button" id="btn-hashtag-manager" class="btn-secondary btn-sm" aria-expanded="false" aria-controls="hashtag-manager-drawer">
+                  <i data-lucide="hash" aria-hidden="true"></i>
+                  <span>Hashtag Manager</span>
+                </button>
+                <button type="button" id="btn-attach-media" class="btn-secondary btn-sm" aria-label="Attach images or videos">
+                  <i data-lucide="image" aria-hidden="true"></i>
+                  <span>Attach Media</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Hashtag Manager Drawer -->
+            <div id="hashtag-manager-drawer" class="hashtag-drawer" hidden>
+              <div class="hashtag-drawer-head">
+                <span style="font-size:0.82rem;font-weight:600;">Saved Hashtag Groups (Click to insert)</span>
+                <div style="display:flex;gap:6px;align-items:center;">
+                  <input type="text" id="new-hashtag-group-name" class="form-control" placeholder="Group name" style="max-width:120px;padding:4px 8px;font-size:0.78rem;">
+                  <input type="text" id="new-hashtag-group-tags" class="form-control" placeholder="#tag1 #tag2" style="max-width:170px;padding:4px 8px;font-size:0.78rem;">
+                  <button type="button" id="btn-add-hashtag-group" class="btn-primary btn-xs">Save</button>
+                </div>
+              </div>
+              <div id="hashtag-groups-list" class="hashtag-groups-list"></div>
+            </div>
+
+            <!-- Media Preview Area -->
+            <div id="media-preview" class="media-preview-container" aria-label="Media attachments preview"></div>
+
+            <!-- First Comment Scheduling (Instagram / LinkedIn / Facebook / Threads) -->
+            <div class="first-comment-box">
+              <label for="compose-first-comment" class="form-label" style="display:flex;align-items:center;gap:6px;margin-bottom:6px;">
+                <i data-lucide="message-square-plus" style="width:14px;height:14px;color:var(--accent-blue);"></i>
+                <span>First Comment (Auto-posted on Instagram, LinkedIn, Facebook &amp; Threads)</span>
+              </label>
+              <input type="text" id="compose-first-comment" class="form-control" placeholder="Optional: add hashtags, source links, or a pinned CTA as your first comment...">
+            </div>
+
+            <!-- Twitter / X Thread Builder (visible when Twitter/X is selected) -->
+            <div id="twitter-thread-section" class="twitter-thread-section">
+              <div class="twitter-thread-header">
+                <span class="twitter-thread-title">
+                  <i data-lucide="list-plus" aria-hidden="true"></i>
+                  <span>Twitter / X Thread</span>
+                  <small id="twitter-thread-count" class="thread-count-pill">1 tweet</small>
+                </span>
+                <button type="button" id="btn-add-thread-tweet" class="btn-secondary btn-sm">
+                  <i data-lucide="plus" aria-hidden="true"></i>
+                  <span>Add Tweet to Thread</span>
+                </button>
+              </div>
+              <div id="twitter-thread-list" class="twitter-thread-list"></div>
+            </div>
+          </div>
+
+          <!-- Publish Timing Mode Switch: Post Now vs Schedule -->
+          <div class="composer-section schedule-controls-section">
+            <div class="publish-mode-bar">
+              <span class="section-label" style="margin:0;">Publish Timing</span>
+              <div id="compose-publish-mode" class="publish-mode-switch" role="group" aria-label="Publish timing mode">
+                <button type="button" class="publish-mode-btn active" data-publish-mode="now" aria-pressed="true">
+                  <i data-lucide="zap" aria-hidden="true"></i>
+                  <span>Post Now (Immediate)</span>
+                </button>
+                <button type="button" class="publish-mode-btn" data-publish-mode="schedule" aria-pressed="false">
+                  <i data-lucide="calendar-clock" aria-hidden="true"></i>
+                  <span>Schedule for Later</span>
+                </button>
+              </div>
+            </div>
+
+            <p id="compose-now-hint" class="publish-mode-hint">
+              Your post will be published immediately to all selected platforms.
+            </p>
+
+            <div id="compose-schedule-fields" class="schedule-inputs-row" hidden>
+              <div class="form-group">
+                <label for="schedule-date" class="form-label">Schedule Date</label>
+                <input type="date" id="schedule-date" class="form-control date-input">
+              </div>
+
+              <div class="form-group">
+                <label for="schedule-time" class="form-label">Schedule Time</label>
+                <input type="time" id="schedule-time" class="form-control time-input">
+              </div>
+
+              <div class="form-group suggestion-group">
+                <span class="form-label">&nbsp;</span>
+                <button type="button" id="btn-suggest-time" class="btn-accent" aria-label="Suggest best posting time using AI">
+                  <i data-lucide="sparkles" aria-hidden="true"></i>
+                  <span>✨ Best Time</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Action Buttons Row -->
+          <div class="composer-section actions-row">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" id="btn-save-draft" class="btn-secondary">
+                <i data-lucide="file-text" aria-hidden="true"></i>
+                <span>Save Draft</span>
+              </button>
+              <button type="button" id="btn-submit-approval" class="btn-secondary" title="Send to Team Approval Queue">
+                <i data-lucide="check-square" aria-hidden="true"></i>
+                <span>Submit for Approval</span>
+              </button>
+            </div>
+            <div class="publish-buttons-group">
+              <button type="button" id="btn-schedule-post" class="btn-primary" hidden>
+                <i data-lucide="calendar" aria-hidden="true"></i>
+                <span>Schedule Post</span>
+              </button>
+              <button type="button" id="btn-post-now" class="btn-success">
+                <i data-lucide="send" aria-hidden="true"></i>
+                <span>Post Now</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Drafts & Scheduled Posts Sections -->
+        <div class="composer-lists-grid">
+          <!-- Drafts Section -->
+          <section id="drafts-section" class="card post-list-card" aria-labelledby="heading-drafts">
+            <div class="panel-header">
+              <div class="header-with-badge">
+                <h2 id="heading-drafts" class="panel-title">Drafts</h2>
+                <span id="draft-count" class="counter-badge">0</span>
+              </div>
+            </div>
+            <div class="panel-body">
+              <div id="drafts-list" class="posts-list" aria-live="polite"></div>
+            </div>
+          </section>
+
+          <!-- Scheduled Section -->
+          <section id="scheduled-section" class="card post-list-card" aria-labelledby="heading-scheduled">
+            <div class="panel-header">
+              <div class="header-with-badge">
+                <h2 id="heading-scheduled" class="panel-title">Scheduled</h2>
+                <span id="scheduled-count" class="counter-badge">0</span>
+              </div>
+            </div>
+            <div class="panel-body">
+              <div id="scheduled-list" class="posts-list" aria-live="polite"></div>
+            </div>
+          </section>
+
+          <!-- Published Section -->
+          <section id="published-section" class="card post-list-card" aria-labelledby="heading-published">
+            <div class="panel-header">
+              <div class="header-with-badge">
+                <h2 id="heading-published" class="panel-title">Recently Published</h2>
+                <span id="published-count" class="counter-badge">0</span>
+              </div>
+            </div>
+            <div class="panel-body">
+              <div id="published-list" class="posts-list" aria-live="polite"></div>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- ======================================================================= -->
+      <!-- VIEW 3: CALENDAR (#view-calendar)                                       -->
+      <!-- ======================================================================= -->
+      <section class="view" id="view-calendar" aria-labelledby="heading-calendar" hidden>
+        <!-- Header -->
+        <header class="view-header calendar-view-header">
+          <div class="header-titles">
+            <h1 id="heading-calendar" class="view-title">Content Calendar</h1>
+            <p class="view-subtitle">Visualize and organize your scheduled social content</p>
+          </div>
+
+          <!-- Calendar Controls -->
+          <div class="calendar-controls-bar">
+            <div class="calendar-controls-left">
+              <div class="month-navigation">
+                <button type="button" id="cal-prev" class="btn-icon" aria-label="Previous Month">
+                  <i data-lucide="chevron-left" aria-hidden="true"></i>
+                </button>
+                <span id="cal-month-year" class="calendar-month-display" aria-live="polite"></span>
+                <button type="button" id="cal-next" class="btn-icon" aria-label="Next Month">
+                  <i data-lucide="chevron-right" aria-hidden="true"></i>
+                </button>
+              </div>
+
+              <div class="platform-filter-control">
+                <label for="cal-platform-filter" class="visually-hidden">Filter calendar by platform</label>
+                <select id="cal-platform-filter" class="form-select">
+                  <option value="all">All Platforms</option>
+                  <option value="twitter">Twitter / X</option>
+                  <option value="instagram">Instagram</option>
+                  <option value="facebook">Facebook</option>
+                  <option value="linkedin">LinkedIn</option>
+                  <option value="tiktok">TikTok</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="calendar-controls-right">
+              <span id="cal-sync-badge" class="cal-sync-status-badge">
+                <i data-lucide="check-circle-2"></i>
+                <span id="cal-sync-badge-text">5 Platforms Synced</span>
+              </span>
+              <button type="button" id="btn-toggle-notable" class="btn-secondary btn-sm" title="Toggle notable dates visibility">
+                <i data-lucide="sparkles"></i>
+                <span>Notable Dates</span>
+              </button>
+              <button type="button" id="btn-sync-calendar" class="btn-secondary btn-sm" title="Re-sync latest contents from all connected platforms">
+                <i data-lucide="refresh-cw" id="icon-sync-calendar"></i>
+                <span>Sync Platforms</span>
+              </button>
+              <button type="button" id="btn-add-event" class="btn-secondary btn-sm" title="Add a special event or reminder">
+                <i data-lucide="calendar-plus"></i>
+                <span>Add Event</span>
+              </button>
+              <button type="button" id="btn-cal-compose" class="btn-primary btn-sm" title="Schedule new content on calendar">
+                <i data-lucide="plus"></i>
+                <span>Schedule Post</span>
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <!-- Calendar Grid Container -->
+        <div class="calendar-container card">
+          <!-- Calendar Day Headers -->
+          <div class="calendar-header-row" role="row">
+            <div class="cal-day-name" role="columnheader">Sun</div>
+            <div class="cal-day-name" role="columnheader">Mon</div>
+            <div class="cal-day-name" role="columnheader">Tue</div>
+            <div class="cal-day-name" role="columnheader">Wed</div>
+            <div class="cal-day-name" role="columnheader">Thu</div>
+            <div class="cal-day-name" role="columnheader">Fri</div>
+            <div class="cal-day-name" role="columnheader">Sat</div>
+          </div>
+
+          <!-- Calendar Grid 6 rows x 7 cells -->
+          <div id="calendar-grid" class="calendar-grid-cells" role="grid" aria-label="Monthly Calendar Days">
+            <!-- 42 Calendar Cells (6 rows x 7 days) -->
+            <div class="cal-day" data-cell-index="0" role="gridcell"><div class="cal-day-num"></div><div class="cal-day-events"></div></div>
+            <div class="cal-day" data-cell-index="1" role="gridcell"><div class="cal-day-num"></div><div class="cal-day-events"></div></div>
+            <div class="cal-day" data-cell-index="2" role="gridcell"><div class="cal-day-num"></div><div class="cal-day-events"></div></div>
+            <div class="cal-day" data-cell-index="3" role="gridcell"><div class="cal-day-num"></div><div class="cal-day-events"></div></div>
+            <div class="cal-day" data-cell-index="4" role="gridcell"><div class="cal-day-num"></div><div class="cal-day-events"></div></div>
+            <div class="cal-day" data-cell-index="5" role="gridcell"><div class="cal-day-num"></div><div class="cal-day-events"></div></div>
+            <div class="cal-day" data-cell-index="6" role="gridcell"><div class="cal-day-num"></div><div class="cal-day-events"></div></div>
+            <div class="cal-day" data-cell-index="7" role="gridcell"><div class="cal-day-num"></div><div class="cal-day-events"></div></div>
+            <div class="cal-day" data-cell-index="8" role="gridcell"><div class="cal-day-num"></div><div class="cal-day-events"></div></div>
+            <div class="cal-day" data-cell-index="9" role="gridcell"><div class="cal-day-num"></div><div class="cal-day-events"></div></div>
+            <div class="cal-day" data-cell-index="10" role="gridcell"><div class="cal-day-num"></div><div class="cal-day-events"></div></div>
+            <div class="cal-day" data-cell-index="11" role="gridcell"><div class="cal-day-num"></div><div class="cal-day-events"></div></div>
+            <div class="cal-day" data-cell-index="12" role="gridcell"><div class="cal-day-num"></div><div class="cal-day-events"></div></div>
+            <div class="cal-day" data-cell-index="13" role="gridcell"><div class="cal-day-num"></div><div class="cal-day-events"></div></div>
+            <div class="cal-day" data-cell-index="14" role="gridcell"><div class="cal-day-num"></div><div class="cal-day-events"></div></div>
+            <div class="cal-day" data-cell-index="15" role="gridcell"><div class="cal-day-num"></div><div class="cal-day-events"></div></div>
+            <div class="cal-day" data-cell-index="16" role="gridcell"><div class="cal-day-num"></div><div class="cal-day-events"></div></div>
+            <div class="cal-day" data-cell-index="17" role="gridcell"><div class="cal-day-num"></div><div class="cal-day-events"></div></div>
+            <div class="cal-day" data-cell-index="18" role="gridcell"><div class="cal-day-num"></div><div class="cal-day-events"></div></div>
+            <div class="cal-day" data-cell-index="19" role="gridcell"><div class="cal-day-num"></div><div class="cal-day-events"></div></div>
+            <div class="cal-day" data-cell-index="20" role="gridcell"><div class="cal-day-num"></div><div class="cal-day-events"></div></div>
+            <div class="cal-day" data-cell-index="21" role="gridcell"><div class="cal-day-num"></div><div class="cal-day-events"></div></div>
+            <div class="cal-day" data-cell-index="22" role="gridcell"><div class="cal-day-num"></div><div class="cal-day-events"></div></div>
+            <div class="cal-day" data-cell-index="23" role="gridcell"><div class="cal-day-num"></div><div class="cal-day-events"></div></div>
+            <div class="cal-day" data-cell-index="24" role="gridcell"><div class="cal-day-num"></div><div class="cal-day-events"></div></div>
+            <div class="cal-day" data-cell-index="25" role="gridcell"><div class="cal-day-num"></div><div class="cal-day-events"></div></div>
+            <div class="cal-day" data-cell-index="26" role="gridcell"><div class="cal-day-num"></div><div class="cal-day-events"></div></div>
+            <div class="cal-day" data-cell-index="27" role="gridcell"><div class="cal-day-num"></div><div class="cal-day-events"></div></div>
+            <div class="cal-day" data-cell-index="28" role="gridcell"><div class="cal-day-num"></div><div class="cal-day-events"></div></div>
+            <div class="cal-day" data-cell-index="29" role="gridcell"><div class="cal-day-num"></div><div class="cal-day-events"></div></div>
+            <div class="cal-day" data-cell-index="30" role="gridcell"><div class="cal-day-num"></div><div class="cal-day-events"></div></div>
+            <div class="cal-day" data-cell-index="31" role="gridcell"><div class="cal-day-num"></div><div class="cal-day-events"></div></div>
+            <div class="cal-day" data-cell-index="32" role="gridcell"><div class="cal-day-num"></div><div class="cal-day-events"></div></div>
+            <div class="cal-day" data-cell-index="33" role="gridcell"><div class="cal-day-num"></div><div class="cal-day-events"></div></div>
+            <div class="cal-day" data-cell-index="34" role="gridcell"><div class="cal-day-num"></div><div class="cal-day-events"></div></div>
+            <div class="cal-day" data-cell-index="35" role="gridcell"><div class="cal-day-num"></div><div class="cal-day-events"></div></div>
+            <div class="cal-day" data-cell-index="36" role="gridcell"><div class="cal-day-num"></div><div class="cal-day-events"></div></div>
+            <div class="cal-day" data-cell-index="37" role="gridcell"><div class="cal-day-num"></div><div class="cal-day-events"></div></div>
+            <div class="cal-day" data-cell-index="38" role="gridcell"><div class="cal-day-num"></div><div class="cal-day-events"></div></div>
+            <div class="cal-day" data-cell-index="39" role="gridcell"><div class="cal-day-num"></div><div class="cal-day-events"></div></div>
+            <div class="cal-day" data-cell-index="40" role="gridcell"><div class="cal-day-num"></div><div class="cal-day-events"></div></div>
+            <div class="cal-day" data-cell-index="41" role="gridcell"><div class="cal-day-num"></div><div class="cal-day-events"></div></div>
+          </div>
+        </div>
+
+        <!-- Post Preview Popup Overlay (Hidden by Default) -->
+        <div id="cal-post-preview" class="popup-overlay" role="dialog" aria-modal="true" aria-labelledby="cal-preview-heading" hidden>
+          <div class="popup-card">
+            <div class="popup-header">
+              <span id="cal-preview-platform" class="platform-badge">Twitter</span>
+              <button type="button" id="cal-preview-close" class="btn-icon" aria-label="Close preview popup">
+                <i data-lucide="x" aria-hidden="true"></i>
+              </button>
+            </div>
+            <div class="popup-body">
+              <h3 id="cal-preview-heading" class="visually-hidden">Calendar Post Details</h3>
+              <p id="cal-preview-text" class="preview-text"></p>
+              <div class="preview-meta">
+                <div class="meta-item">
+                  <i data-lucide="clock" aria-hidden="true"></i>
+                  <span id="cal-preview-time" class="meta-val"></span>
+                </div>
+              </div>
+              <div id="cal-preview-stats" class="preview-engagement-stats"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================================================================= -->
+      <!-- VIEW 4: ANALYTICS (#view-analytics)                                     -->
+      <!-- ======================================================================= -->
+      <section class="view" id="view-analytics" aria-labelledby="heading-analytics" hidden>
+        <!-- Header -->
+        <header class="view-header">
+          <div class="header-titles">
+            <h1 id="heading-analytics" class="view-title">Analytics</h1>
+            <p class="view-subtitle">Historical Performance, Comparison &amp; ROI Attribution</p>
+          </div>
+          <div class="header-actions" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <button type="button" id="btn-open-exec-report" class="btn-primary btn-sm">
+              <i data-lucide="file-spreadsheet" aria-hidden="true"></i>
+              <span>Export Executive Report</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- Date Range & Comparison Controls -->
+        <div class="analytics-controls card">
+          <!-- Preset Buttons Row -->
+          <div class="controls-row presets-row">
+            <span class="control-label">Timeframe:</span>
+            <div id="analytics-presets" class="preset-btn-group" role="group" aria-label="Analytics date presets">
+              <button type="button" class="preset-btn" data-preset="7d">7d</button>
+              <button type="button" class="preset-btn active" data-preset="30d">30d</button>
+              <button type="button" class="preset-btn" data-preset="90d">90d</button>
+              <button type="button" class="preset-btn" data-preset="this-month">This Month</button>
+              <button type="button" class="preset-btn" data-preset="last-month">Last Month</button>
+              <button type="button" class="preset-btn" data-preset="this-quarter">This Quarter</button>
+              <button type="button" class="preset-btn" data-preset="this-year">This Year</button>
+              <button type="button" class="preset-btn" data-preset="last-year">Last Year</button>
+              <button type="button" class="preset-btn" data-preset="all-time">All Time</button>
+            </div>
+          </div>
+
+          <!-- Custom Date Range & Filters Row -->
+          <div class="controls-row custom-filters-row">
+            <div class="date-range-picker">
+              <label for="analytics-date-start" class="range-label">From</label>
+              <input type="date" id="analytics-date-start" class="form-control date-input">
+              <label for="analytics-date-end" class="range-label">To</label>
+              <input type="date" id="analytics-date-end" class="form-control date-input">
+              <button type="button" id="btn-apply-range" class="btn-secondary btn-sm">Apply</button>
+            </div>
+
+            <div class="platform-filter-wrapper">
+              <label for="analytics-platform-filter" class="range-label">Platform</label>
+              <select id="analytics-platform-filter" class="form-select" aria-label="Filter analytics by platform">
+                <option value="all">All Platforms</option>
+                <option value="twitter">Twitter / X</option>
+                <option value="instagram">Instagram</option>
+                <option value="facebook">Facebook</option>
+                <option value="linkedin">LinkedIn</option>
+                <option value="tiktok">TikTok</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Comparison Controls Row -->
+          <div class="controls-row comparison-controls-row">
+            <div class="comparison-toggle-wrapper">
+              <input type="checkbox" id="comparison-toggle" class="form-checkbox">
+              <label for="comparison-toggle" class="checkbox-label">Compare with</label>
+            </div>
+
+            <!-- Comparison Presets (Hidden by Default) -->
+            <div id="comparison-presets" class="compare-btn-group" role="group" aria-label="Comparison period presets" hidden>
+              <button type="button" class="compare-btn active" data-compare="wow">WoW</button>
+              <button type="button" class="compare-btn" data-compare="mom">MoM</button>
+              <button type="button" class="compare-btn" data-compare="qoq">QoQ</button>
+              <button type="button" class="compare-btn" data-compare="yoy">YoY</button>
+              <button type="button" class="compare-btn" data-compare="custom">Custom</button>
+            </div>
+
+            <!-- Comparison Custom Dates (Hidden by Default) -->
+            <div id="comparison-custom-dates" class="comparison-custom-picker" hidden>
+              <label for="compare-date-start" class="range-label">Comp. From</label>
+              <input type="date" id="compare-date-start" class="form-control date-input">
+              <label for="compare-date-end" class="range-label">Comp. To</label>
+              <input type="date" id="compare-date-end" class="form-control date-input">
+              <button type="button" id="btn-apply-compare" class="btn-secondary btn-sm">Apply</button>
+            </div>
+
+            <!-- Comparison Date Range Badge -->
+            <span id="comparison-range-badge" class="comparison-range-info" hidden></span>
+          </div>
+        </div>
+
+        <!-- Analytics KPI Cards Row -->
+        <div id="analytics-kpis" class="kpi-grid">
+          <!-- KPI 1: Total Engagement -->
+          <article class="kpi-card" id="akpi-engagement">
+            <div class="kpi-top">
+              <div class="kpi-icon-badge" aria-hidden="true">
+                <i data-lucide="heart"></i>
+              </div>
+              <span class="delta-badge" id="akpi-engagement-delta">0%</span>
+            </div>
+            <div class="kpi-info">
+              <span class="kpi-label">Total Engagement</span>
+              <span class="kpi-value" id="akpi-engagement-val">0</span>
+            </div>
+          </article>
+
+          <!-- KPI 2: Avg Engagement Rate -->
+          <article class="kpi-card" id="akpi-rate">
+            <div class="kpi-top">
+              <div class="kpi-icon-badge" aria-hidden="true">
+                <i data-lucide="percent"></i>
+              </div>
+              <span class="delta-badge" id="akpi-rate-delta">0%</span>
+            </div>
+            <div class="kpi-info">
+              <span class="kpi-label">Avg Engagement Rate</span>
+              <span class="kpi-value" id="akpi-rate-val">0.0%</span>
+            </div>
+          </article>
+
+          <!-- KPI 3: Total Reach -->
+          <article class="kpi-card" id="akpi-reach">
+            <div class="kpi-top">
+              <div class="kpi-icon-badge" aria-hidden="true">
+                <i data-lucide="eye"></i>
+              </div>
+              <span class="delta-badge" id="akpi-reach-delta">0%</span>
+            </div>
+            <div class="kpi-info">
+              <span class="kpi-label">Total Reach</span>
+              <span class="kpi-value" id="akpi-reach-val">0</span>
+            </div>
+          </article>
+
+          <!-- KPI 4: Follower Change -->
+          <article class="kpi-card" id="akpi-followers">
+            <div class="kpi-top">
+              <div class="kpi-icon-badge" aria-hidden="true">
+                <i data-lucide="user-plus"></i>
+              </div>
+              <span class="delta-badge" id="akpi-followers-delta">0%</span>
+            </div>
+            <div class="kpi-info">
+              <span class="kpi-label">Follower Change</span>
+              <span class="kpi-value" id="akpi-followers-val">0</span>
+            </div>
+          </article>
+        </div>
+
+        <!-- Charts Grid 2x2 -->
+        <div class="analytics-charts-grid">
+          <!-- Chart 1: Engagement Over Time -->
+          <section class="card chart-card" aria-labelledby="heading-chart-engagement">
+            <div class="panel-header">
+              <h2 id="heading-chart-engagement" class="panel-title">Engagement Over Time</h2>
+            </div>
+            <div class="panel-body chart-wrapper">
+              <canvas id="chart-engagement-time" aria-label="Engagement trends chart" role="img"></canvas>
+            </div>
+          </section>
+
+          <!-- Chart 2: Reach & Impressions -->
+          <section class="card chart-card" aria-labelledby="heading-chart-reach">
+            <div class="panel-header">
+              <h2 id="heading-chart-reach" class="panel-title">Reach &amp; Impressions</h2>
+            </div>
+            <div class="panel-body chart-wrapper">
+              <canvas id="chart-reach" aria-label="Reach and impressions chart" role="img"></canvas>
+            </div>
+          </section>
+
+          <!-- Chart 3: Platform Breakdown -->
+          <section class="card chart-card" aria-labelledby="heading-chart-platform">
+            <div class="panel-header">
+              <h2 id="heading-chart-platform" class="panel-title">Platform Breakdown</h2>
+            </div>
+            <div class="panel-body chart-wrapper">
+              <canvas id="chart-platform-breakdown" aria-label="Engagement breakdown by platform chart" role="img"></canvas>
+            </div>
+          </section>
+
+          <!-- Chart 4: Follower Growth -->
+          <section class="card chart-card" aria-labelledby="heading-chart-followers">
+            <div class="panel-header">
+              <h2 id="heading-chart-followers" class="panel-title">Follower Growth</h2>
+            </div>
+            <div class="panel-body chart-wrapper">
+              <canvas id="chart-follower-growth" aria-label="Audience growth chart" role="img"></canvas>
+            </div>
+          </section>
+        </div>
+
+        <!-- Top Posts Table -->
+        <section class="card table-card" aria-labelledby="heading-top-posts">
+          <div class="panel-header">
+            <h2 id="heading-top-posts" class="panel-title">Top Performing Posts</h2>
+          </div>
+          <div class="table-container">
+            <table id="top-posts-table" class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Platform</th>
+                  <th scope="col">Content</th>
+                  <th scope="col">Date</th>
+                  <th scope="col">Likes</th>
+                  <th scope="col">Comments</th>
+                  <th scope="col">Shares</th>
+                  <th scope="col">Reach</th>
+                </tr>
+              </thead>
+              <tbody id="top-posts-body"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <!-- ======================================================================= -->
+      <!-- VIEW 5: BEST TIMES (#view-bestTimes)                                    -->
+      <!-- ======================================================================= -->
+      <section class="view" id="view-bestTimes" aria-labelledby="heading-bestTimes" hidden>
+        <!-- Header -->
+        <header class="view-header">
+          <div class="header-titles">
+            <h1 id="heading-bestTimes" class="view-title">Best Times to Post</h1>
+            <p class="view-subtitle">AI-powered posting schedule optimization calibrated from 730 days of audience engagement</p>
+          </div>
+        </header>
+
+        <!-- AI Peak Opportunity Hero Banner -->
+        <div id="bt-hero-banner" class="bt-hero-banner">
+          <div class="bt-hero-left">
+            <div class="bt-hero-icon-badge" aria-hidden="true">
+              <i data-lucide="sparkles"></i>
+            </div>
+            <div class="bt-hero-content">
+              <span class="bt-hero-tagline"><i data-lucide="zap"></i> AI Optimal Window Detected</span>
+              <h2 id="bt-hero-headline" class="bt-hero-headline">Wednesday at 7:00 PM is your #1 peak audience window</h2>
+              <p id="bt-hero-subtext" class="bt-hero-subtext">Posts published in this window achieve an estimated +84% higher impressions and 3.4x more comments.</p>
+            </div>
+          </div>
+          <div class="bt-hero-action">
+            <button type="button" id="btn-hero-schedule" class="btn-primary" aria-label="Schedule post for best time">
+              <i data-lucide="calendar"></i>
+              <span>Schedule for Peak Time</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Controls Bar: Platform Selector & Goal Objectives -->
+        <div class="bt-controls-bar">
+          <!-- Platform Tabs -->
+          <fieldset class="platform-selection">
+            <legend class="visually-hidden">Choose platform for best times</legend>
+            <div id="bt-platform-selector" class="platform-btn-group" role="group" aria-label="Best times platform filter">
+              <button type="button" class="platform-btn active" data-platform="twitter" aria-pressed="true">
+                <i data-lucide="twitter" aria-hidden="true"></i>
+                <span>Twitter / X</span>
+              </button>
+              <button type="button" class="platform-btn" data-platform="instagram" aria-pressed="false">
+                <i data-lucide="instagram" aria-hidden="true"></i>
+                <span>Instagram</span>
+              </button>
+              <button type="button" class="platform-btn" data-platform="facebook" aria-pressed="false">
+                <i data-lucide="facebook" aria-hidden="true"></i>
+                <span>Facebook</span>
+              </button>
+              <button type="button" class="platform-btn" data-platform="linkedin" aria-pressed="false">
+                <i data-lucide="linkedin" aria-hidden="true"></i>
+                <span>LinkedIn</span>
+              </button>
+              <button type="button" class="platform-btn" data-platform="tiktok" aria-pressed="false">
+                <i data-lucide="video" aria-hidden="true"></i>
+                <span>TikTok</span>
+              </button>
+              <button type="button" class="platform-btn" data-platform="threads" aria-pressed="false">
+                <i data-lucide="at-sign" aria-hidden="true"></i>
+                <span>Threads</span>
+              </button>
+              <button type="button" class="platform-btn" data-platform="bluesky" aria-pressed="false">
+                <i data-lucide="cloud" aria-hidden="true"></i>
+                <span>Bluesky</span>
+              </button>
+              <button type="button" class="platform-btn" data-platform="youtube" aria-pressed="false">
+                <i data-lucide="youtube" aria-hidden="true"></i>
+                <span>YouTube</span>
+              </button>
+            </div>
+          </fieldset>
+
+          <!-- Objective Filter Group -->
+          <div class="bt-goals-group" role="group" aria-label="Optimization Goal">
+            <button type="button" class="bt-goal-btn active" data-goal="engagement">
+              <i data-lucide="target"></i>
+              <span>All Engagement</span>
+            </button>
+            <button type="button" class="bt-goal-btn" data-goal="reach">
+              <i data-lucide="eye"></i>
+              <span>Viral Reach</span>
+            </button>
+            <button type="button" class="bt-goal-btn" data-goal="clicks">
+              <i data-lucide="mouse-pointer-click"></i>
+              <span>Clicks &amp; Shares</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 2-Column Layout: Heatmap (Left) & Top Slots (Right) -->
+        <div class="best-times-layout">
+          <!-- Left Column: Heatmap Container -->
+          <section class="card heatmap-card" aria-labelledby="heading-heatmap">
+            <div class="panel-header">
+              <div>
+                <h2 id="heading-heatmap" class="panel-title">Weekly Engagement Heatmap (7 × 24h)</h2>
+                <p class="panel-subtitle">Hover or click any cell to inspect expected audience volume and format suggestions</p>
+              </div>
+
+              <!-- Color Legend -->
+              <div class="heatmap-legend-v2" aria-label="Engagement intensity legend">
+                <span>Low</span>
+                <div class="legend-bar-wrap">
+                  <span class="legend-swatch swatch-low" title="0-25% intensity"></span>
+                  <span class="legend-swatch swatch-med" title="26-60% intensity"></span>
+                  <span class="legend-swatch swatch-high" title="61-85% intensity"></span>
+                  <span class="legend-swatch swatch-peak" title="86-100% peak intensity"></span>
+                </div>
+                <span>Peak</span>
+              </div>
+            </div>
+
+            <!-- Heatmap Scroll Wrapper -->
+            <div class="heatmap-wrapper">
+              <!-- Time-of-Day Bands -->
+              <div class="heatmap-time-bands">
+                <div></div>
+                <div class="time-band-label">Night (12a - 5a)</div>
+                <div class="time-band-label">Morning (6a - 11a)</div>
+                <div class="time-band-label">Afternoon (12p - 5p)</div>
+                <div class="time-band-label">Evening (6p - 11p)</div>
+              </div>
+
+              <div class="heatmap-table-wrap">
+                <!-- Hours Header Row (0 to 23) -->
+                <div class="heatmap-hours-header">
+                  <div class="heatmap-day-spacer"></div>
+                  <div class="heatmap-hours-list">
+                    <span class="hour-header-cell">12a</span>
+                    <span class="hour-header-cell">1a</span>
+                    <span class="hour-header-cell">2a</span>
+                    <span class="hour-header-cell">3a</span>
+                    <span class="hour-header-cell">4a</span>
+                    <span class="hour-header-cell">5a</span>
+                    <span class="hour-header-cell">6a</span>
+                    <span class="hour-header-cell">7a</span>
+                    <span class="hour-header-cell">8a</span>
+                    <span class="hour-header-cell">9a</span>
+                    <span class="hour-header-cell">10a</span>
+                    <span class="hour-header-cell">11a</span>
+                    <span class="hour-header-cell">12p</span>
+                    <span class="hour-header-cell">1p</span>
+                    <span class="hour-header-cell">2p</span>
+                    <span class="hour-header-cell">3p</span>
+                    <span class="hour-header-cell">4p</span>
+                    <span class="hour-header-cell">5p</span>
+                    <span class="hour-header-cell">6p</span>
+                    <span class="hour-header-cell">7p</span>
+                    <span class="hour-header-cell">8p</span>
+                    <span class="hour-header-cell">9p</span>
+                    <span class="hour-header-cell">10p</span>
+                    <span class="hour-header-cell">11p</span>
+                  </div>
+                </div>
+
+                <!-- 7 Rows x 24 Cells Heatmap Grid (Dynamically Populated by renderBestTimes) -->
+                <div id="heatmap-grid" class="heatmap-rows-wrap" role="grid" aria-label="Hourly engagement intensity grid"></div>
+              </div>
+            </div>
+
+            <!-- Active Slot Inspector -->
+            <div id="slot-inspector" class="slot-inspector">
+              <div class="inspector-meta">
+                <div class="inspector-clock-icon" aria-hidden="true">
+                  <i data-lucide="clock"></i>
+                </div>
+                <div class="inspector-content">
+                  <div class="inspector-headline-row">
+                    <h3 id="inspector-title" class="inspector-time-title">Wednesday at 7:00 PM</h3>
+                    <span id="inspector-badge" class="inspector-score-pill peak">
+                      <span class="pill-icon">🔥</span>
+                      <span class="pill-text">PEAK • 98% Score</span>
+                    </span>
+                  </div>
+                  <p id="inspector-tip" class="inspector-tip">Recommended format: Carousel or Video Post</p>
+                </div>
+              </div>
+              <div class="inspector-action-wrap">
+                <button type="button" id="btn-inspector-schedule" class="btn-primary btn-inspector-cta">
+                  <i data-lucide="calendar-plus"></i>
+                  <span>Schedule at This Time</span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Right Column: Top Recommended Slots Panel -->
+          <section class="card slots-panel" aria-labelledby="heading-top-slots">
+            <div class="panel-header">
+              <div>
+                <h2 id="heading-top-slots" class="panel-title">Top 3 Recommended Slots</h2>
+                <p class="panel-subtitle">Ranked by engagement efficiency score</p>
+              </div>
+            </div>
+            <div id="top-slots" class="top-slots-container" aria-live="polite">
+              <!-- Dynamically Populated by renderBestTimes -->
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- ======================================================================= -->
+      <!-- VIEW 6: CONTENT INTELLIGENCE & AI STUDIO (#view-contentIntel)            -->
+      <!-- ======================================================================= -->
+      <section class="view" id="view-contentIntel" aria-labelledby="heading-contentIntel" hidden>
+        <!-- Header -->
+        <header class="view-header">
+          <div class="header-titles">
+            <h1 id="heading-contentIntel" class="view-title">Content Intelligence &amp; AI Studio</h1>
+            <p class="view-subtitle">Convert ideas into video scripts, generate algorithmic captions, and analyze brand resonance</p>
+          </div>
+        </header>
+
+        <!-- Studio Navigation Tabs Bar -->
+        <div class="ci-tabs-bar" role="tablist" aria-label="Content Intelligence Studio Tabs">
+          <button type="button" class="ci-tab-btn active" data-ci-tab="script" role="tab" aria-selected="true" aria-controls="ci-tab-panel-script">
+            <i data-lucide="video" aria-hidden="true"></i>
+            <span>Idea to Video Script</span>
+          </button>
+          <button type="button" class="ci-tab-btn" data-ci-tab="captions" role="tab" aria-selected="false" aria-controls="ci-tab-panel-captions">
+            <i data-lucide="sparkles" aria-hidden="true"></i>
+            <span>Suggestive Captions</span>
+          </button>
+          <button type="button" class="ci-tab-btn" data-ci-tab="ideas" role="tab" aria-selected="false" aria-controls="ci-tab-panel-ideas">
+            <i data-lucide="lightbulb" aria-hidden="true"></i>
+            <span>AI Post Ideas</span>
+          </button>
+          <button type="button" class="ci-tab-btn" data-ci-tab="brand" role="tab" aria-selected="false" aria-controls="ci-tab-panel-brand">
+            <i data-lucide="pie-chart" aria-hidden="true"></i>
+            <span>Brand Resonance</span>
+          </button>
+        </div>
+
+        <!-- TAB PANEL 1: IDEA TO VIDEO SCRIPT STUDIO -->
+        <div id="ci-tab-panel-script" class="ci-tab-panel active" role="tabpanel" aria-labelledby="tab-script">
+          <div class="script-studio-grid">
+            <!-- Left: Idea Input & Script Configuration -->
+            <div class="card script-input-card">
+              <div class="panel-header">
+                <div class="panel-title-wrap">
+                  <i data-lucide="wand-2" class="text-accent"></i>
+                  <h2 class="panel-title">Video Script Generator</h2>
+                </div>
+                <span class="badge-algo-tuned"><i data-lucide="zap"></i> Algorithm Tuned</span>
+              </div>
+              <div class="panel-body">
+                <div class="form-group">
+                  <label for="script-input-idea" class="form-label">Post Idea / Thesis / Video Concept</label>
+                  <textarea id="script-input-idea" class="form-control script-textarea" rows="4" placeholder="e.g. How our 4-person engineering team scaled system uptime to 99.99% without burning out, and the 3 rules we followed..."></textarea>
+                </div>
+
+                <!-- Quick Idea Inspiration Chips -->
+                <div class="quick-prompts-wrap">
+                  <span class="quick-prompts-label">Quick Ideas:</span>
+                  <div class="quick-prompts-chips">
+                    <button type="button" class="quick-prompt-chip" data-prompt="3 costly mistakes creators make when scheduling content, and what the algorithms reward instead">3 Mistakes to Avoid</button>
+                    <button type="button" class="quick-prompt-chip" data-prompt="Behind-the-scenes breakdown of our automated growth stack and productivity workflow">BTS Workflow</button>
+                    <button type="button" class="quick-prompt-chip" data-prompt="Why traditional social media advice is dead in 2026 and how to optimize for saves and shares">Myth Buster</button>
+                    <button type="button" class="quick-prompt-chip" data-prompt="Case study: How we grew multi-channel reach by 240% using best times to post heatmaps">Growth Case Study</button>
+                  </div>
+                </div>
+
+                <!-- Platform Selector -->
+                <div class="form-group">
+                  <label class="form-label">Target Platform &amp; Format</label>
+                  <div class="script-platform-selector" id="script-platform-selector">
+                    <button type="button" class="platform-chip-btn active" data-script-platform="tiktok">
+                      <i data-lucide="play" class="platform-chip-icon"></i>
+                      <span>TikTok</span>
+                    </button>
+                    <button type="button" class="platform-chip-btn" data-script-platform="instagram">
+                      <i data-lucide="camera" class="platform-chip-icon"></i>
+                      <span>Reels</span>
+                    </button>
+                    <button type="button" class="platform-chip-btn" data-script-platform="youtube">
+                      <i data-lucide="video" class="platform-chip-icon"></i>
+                      <span>Shorts</span>
+                    </button>
+                    <button type="button" class="platform-chip-btn" data-script-platform="linkedin">
+                      <i data-lucide="briefcase" class="platform-chip-icon"></i>
+                      <span>LinkedIn Video</span>
+                    </button>
+                    <button type="button" class="platform-chip-btn" data-script-platform="twitter">
+                      <i data-lucide="twitter" class="platform-chip-icon"></i>
+                      <span>X Video</span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Length & Objective Controls -->
+                <div class="script-settings-row">
+                  <div class="form-group flex-1">
+                    <label for="script-target-duration" class="form-label">Target Duration</label>
+                    <select id="script-target-duration" class="form-select">
+                      <option value="short" selected>15–30s (Viral Retention • Fast Paced)</option>
+                      <option value="medium">30–60s (Standard Explainer • Balanced)</option>
+                      <option value="long">60–90s (Deep Dive • High Watch-Time)</option>
+                    </select>
+                  </div>
+                  <div class="form-group flex-1">
+                    <label for="script-algo-goal" class="form-label">Algorithm Optimization Goal</label>
+                    <select id="script-algo-goal" class="form-select">
+                      <option value="retention" selected>Watch Time &amp; Re-watches (Hook-Heavy)</option>
+                      <option value="comments">Comment Velocity &amp; Debate Trigger</option>
+                      <option value="shares">Share &amp; Save Rate (High Value/Checklist)</option>
+                      <option value="clicks">Direct Traffic &amp; Link-in-Bio Clicks</option>
+                    </select>
+                  </div>
+                </div>
+
+                <button type="button" id="btn-generate-video-script" class="btn-primary w-full btn-lg">
+                  <i data-lucide="sparkles"></i>
+                  <span>Convert Idea to Video Script</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Right: Generated Structured Script Result -->
+            <div class="card script-output-card" id="script-output-container">
+              <div class="panel-header">
+                <div class="panel-title-wrap">
+                  <i data-lucide="clapperboard" class="text-accent"></i>
+                  <h2 class="panel-title" id="script-result-title">Generated Video Script</h2>
+                </div>
+                <div class="script-meta-badges">
+                  <span class="script-badge-stat" id="script-est-duration">~32s duration</span>
+                  <span class="script-badge-stat" id="script-word-count">88 words</span>
+                  <span class="script-badge-retention" id="script-retention-score">🔥 98% Retention Potential</span>
+                </div>
+              </div>
+
+              <div class="panel-body script-output-body" id="script-output-content">
+                <!-- Dynamically populated structured scenes -->
+                <div class="script-scenes-list" id="script-scenes-list">
+                  <!-- Default Initial Script Preview -->
+                </div>
+
+                <!-- Audio & Pacing Algorithm Guidance -->
+                <div class="script-audio-guidance" id="script-audio-guidance">
+                  <div class="audio-guidance-header">
+                    <i data-lucide="music-2" class="text-teal"></i>
+                    <span>Algorithmic Audio &amp; Pacing Guidance</span>
+                  </div>
+                  <p class="audio-guidance-text" id="script-audio-text">
+                    Use trending upbeat tech-house or lo-fi beat (118–124 BPM). Keep cuts between 1.8s and 2.4s. Display high-contrast yellow/white on-screen text with punch-in sound effect on the opening hook.
+                  </p>
+                </div>
+
+                <!-- Actions Row -->
+                <div class="script-actions-row">
+                  <button type="button" id="btn-copy-script" class="btn-secondary btn-sm" title="Copy entire script to clipboard">
+                    <i data-lucide="copy"></i>
+                    <span>Copy Script</span>
+                  </button>
+                  <button type="button" id="btn-send-script-composer" class="btn-secondary btn-sm" title="Load script into Composer">
+                    <i data-lucide="edit-3"></i>
+                    <span>Send to Composer</span>
+                  </button>
+                  <button type="button" id="btn-schedule-script" class="btn-primary btn-sm" title="Schedule video post on calendar">
+                    <i data-lucide="calendar"></i>
+                    <span>Schedule on Calendar</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB PANEL 2: SUGGESTIVE CAPTIONS FOR ALL PLATFORMS -->
+        <div id="ci-tab-panel-captions" class="ci-tab-panel" role="tabpanel" aria-labelledby="tab-captions" hidden>
+          <!-- Algorithm Benchmark Banner -->
+          <div class="algo-benchmark-banner">
+            <div class="benchmark-icon-wrap">
+              <i data-lucide="trending-up"></i>
+            </div>
+            <div class="benchmark-info">
+              <span class="benchmark-title">Tuned to Your Top-Performing Content Benchmarks</span>
+              <p class="benchmark-desc" id="benchmark-caption-summary">
+                Analyzing 560+ posts across your connected accounts. Format resonance: Video &amp; Carousel generate +54% higher reach. Top topics: Tech Trends (6.2% ER) and Productivity (5.1% ER).
+              </p>
+            </div>
+          </div>
+
+          <!-- Captions Generator Input -->
+          <div class="card caption-generator-input-card">
+            <div class="caption-input-flex">
+              <div class="form-group flex-2">
+                <label for="caption-input-topic" class="form-label">Content Theme / Topic / Announcement</label>
+                <input type="text" id="caption-input-topic" class="form-control" placeholder="e.g. Announcing new Dark Mode 2.0 &amp; Multi-channel Calendar Sync" value="Scaling multi-channel social media without burning out" />
+              </div>
+              <div class="form-group flex-1">
+                <label for="caption-input-tone" class="form-label">Brand Voice &amp; Tone</label>
+                <select id="caption-input-tone" class="form-select">
+                  <option value="authoritative" selected>Authoritative &amp; Strategic</option>
+                  <option value="conversational">Casual &amp; Authentic</option>
+                  <option value="punchy">Bold, Punchy &amp; Viral</option>
+                  <option value="educational">Educational &amp; Step-by-Step</option>
+                </select>
+              </div>
+              <div class="caption-generate-btn-wrap">
+                <button type="button" id="btn-generate-captions" class="btn-primary btn-lg">
+                  <i data-lucide="sparkles"></i>
+                  <span>Generate All Captions</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Platform Sub-Tabs & Caption Cards -->
+          <div class="captions-platform-tabs-wrap">
+            <div class="caption-platform-pills" role="tablist" aria-label="Platform Caption Tabs">
+              <button type="button" class="caption-pill active" data-caption-platform="twitter" role="tab">
+                <i data-lucide="twitter"></i> Twitter / X
+              </button>
+              <button type="button" class="caption-pill" data-caption-platform="instagram" role="tab">
+                <i data-lucide="camera"></i> Instagram
+              </button>
+              <button type="button" class="caption-pill" data-caption-platform="tiktok" role="tab">
+                <i data-lucide="play"></i> TikTok
+              </button>
+              <button type="button" class="caption-pill" data-caption-platform="linkedin" role="tab">
+                <i data-lucide="briefcase"></i> LinkedIn
+              </button>
+              <button type="button" class="caption-pill" data-caption-platform="facebook" role="tab">
+                <i data-lucide="facebook"></i> Facebook
+              </button>
+            </div>
+
+            <!-- Platform Captions Display Grid -->
+            <div id="caption-platform-cards" class="caption-cards-deck">
+              <!-- Dynamically populated platform caption cards -->
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB PANEL 3: AI POST IDEAS -->
+        <div id="ci-tab-panel-ideas" class="ci-tab-panel" role="tabpanel" aria-labelledby="tab-ideas" hidden>
+          <!-- Content Suggestions Section -->
+          <section id="ci-suggestions" class="card suggestions-card" aria-labelledby="heading-suggestions">
+            <div class="panel-header suggestions-header">
+              <div class="header-titles">
+                <h2 id="heading-suggestions" class="panel-title">AI-Generated Post Ideas</h2>
+                <p class="panel-subtitle">Tailored recommendations calibrated to your highest-performing engagement windows</p>
+              </div>
+              <button type="button" id="btn-regenerate-all" class="btn-secondary btn-sm" aria-label="Regenerate all content suggestions">
+                <i data-lucide="refresh-cw" aria-hidden="true"></i>
+                <span>Regenerate All</span>
+              </button>
+            </div>
+            <div class="panel-body">
+              <!-- Suggestions List (JS Populates) -->
+              <div id="suggestions-list" class="suggestions-grid" aria-live="polite"></div>
+            </div>
+          </section>
+        </div>
+
+        <!-- TAB PANEL 4: BRAND RESONANCE & PROFILE -->
+        <div id="ci-tab-panel-brand" class="ci-tab-panel" role="tabpanel" aria-labelledby="tab-brand" hidden>
+          <!-- Scanner Section (Shown when no profile exists) -->
+          <section id="ci-scanner" class="card scanner-card" aria-labelledby="heading-scanner">
+            <div class="scanner-content">
+              <div class="scanning-graphic" aria-hidden="true">
+                <div class="radar-pulse"></div>
+                <i data-lucide="brain" class="scanner-icon"></i>
+              </div>
+              <h2 id="heading-scanner" class="scanner-title">Analyze Your Brand Profile</h2>
+              <p class="scanner-description">Connect our AI agent to your active channels to inspect posting cadence, tone of voice, top-performing topics, and engagement patterns.</p>
+              <div class="scanner-actions">
+                <button type="button" id="btn-scan-profiles" class="btn-primary btn-lg">
+                  <i data-lucide="sparkles" aria-hidden="true"></i>
+                  <span>Scan Your Profiles</span>
+                </button>
+              </div>
+              <div class="progress-bar-wrapper">
+                <progress id="scan-progress" value="0" max="100" class="progress-bar" aria-label="Profile scan progress"></progress>
+              </div>
+            </div>
+          </section>
+
+          <!-- Brand Profile Section (Hidden until scan completes) -->
+          <div id="ci-brand-profile" class="brand-profile-container" hidden>
+            <!-- Top Grid (2 Columns) -->
+            <div class="brand-top-grid">
+              <!-- Tone Analysis Card (Radar Chart) -->
+              <section class="card intel-card tone-card" aria-labelledby="heading-tone">
+                <div class="panel-header">
+                  <h2 id="heading-tone" class="panel-title">Brand Tone Analysis</h2>
+                </div>
+                <div class="panel-body chart-wrapper">
+                  <canvas id="chart-tone" aria-label="Brand tone radar chart" role="img"></canvas>
+                </div>
+              </section>
+
+              <!-- Top Topics Card (Tag Cloud) -->
+              <section class="card intel-card topics-card" aria-labelledby="heading-topics">
+                <div class="panel-header">
+                  <h2 id="heading-topics" class="panel-title">Top Resonance Topics</h2>
+                </div>
+                <div class="panel-body">
+                  <div id="topic-cloud" class="topic-cloud-wrapper" aria-label="Topic resonance tag cloud">
+                    <span class="topic-tag" data-weight="5">Productivity</span>
+                    <span class="topic-tag" data-weight="4">Tech Trends</span>
+                    <span class="topic-tag" data-weight="5">Marketing Strategy</span>
+                    <span class="topic-tag" data-weight="3">SaaS Growth</span>
+                    <span class="topic-tag" data-weight="4">Remote Work</span>
+                    <span class="topic-tag" data-weight="2">Leadership</span>
+                    <span class="topic-tag" data-weight="3">UI/UX Design</span>
+                    <span class="topic-tag" data-weight="5">AI Tools</span>
+                    <span class="topic-tag" data-weight="4">Customer Success</span>
+                  </div>
+                </div>
+              </section>
+            </div>
+
+            <!-- Bottom Grid: Full Width / 3 Columns -->
+            <div class="brand-bottom-grid">
+              <!-- Hashtag Strategy Card -->
+              <section class="card intel-card hashtags-card" aria-labelledby="heading-hashtags">
+                <div class="panel-header">
+                  <h2 id="heading-hashtags" class="panel-title">Hashtag Strategy</h2>
+                </div>
+                <div class="panel-body">
+                  <ul id="top-hashtags-list" class="hashtag-performance-list" aria-label="Top hashtags list">
+                    <li class="hashtag-item">
+                      <div class="hashtag-info">
+                        <span class="hashtag-name">#GrowthHacking</span>
+                        <span class="hashtag-reach">+48.2% Reach</span>
+                      </div>
+                      <div class="performance-bar"><div class="fill" style="width: 88%;"></div></div>
+                    </li>
+                    <li class="hashtag-item">
+                      <div class="hashtag-info">
+                        <span class="hashtag-name">#SocialMediaMarketing</span>
+                        <span class="hashtag-reach">+41.6% Reach</span>
+                      </div>
+                      <div class="performance-bar"><div class="fill" style="width: 76%;"></div></div>
+                    </li>
+                    <li class="hashtag-item">
+                      <div class="hashtag-info">
+                        <span class="hashtag-name">#ProductLed</span>
+                        <span class="hashtag-reach">+35.0% Reach</span>
+                      </div>
+                      <div class="performance-bar"><div class="fill" style="width: 64%;"></div></div>
+                    </li>
+                  </ul>
+                </div>
+              </section>
+
+              <!-- Format Performance Card -->
+              <section class="card intel-card formats-card" aria-labelledby="heading-formats">
+                <div class="panel-header">
+                  <h2 id="heading-formats" class="panel-title">Format Performance</h2>
+                </div>
+                <div class="panel-body chart-wrapper">
+                  <canvas id="chart-formats" aria-label="Content format performance chart" role="img"></canvas>
+                </div>
+              </section>
+
+              <!-- Posting Cadence Card -->
+              <section class="card intel-card cadence-card" aria-labelledby="heading-cadence">
+                <div class="panel-header">
+                  <h2 id="heading-cadence" class="panel-title">Posting Cadence</h2>
+                </div>
+                <div class="panel-body">
+                  <div id="cadence-stats" class="cadence-metrics-list" aria-label="Weekly posts per platform">
+                    <div class="cadence-item">
+                      <span class="cadence-platform">Twitter / X</span>
+                      <span class="cadence-count">14 posts / week</span>
+                    </div>
+                    <div class="cadence-item">
+                      <span class="cadence-platform">LinkedIn</span>
+                      <span class="cadence-count">5 posts / week</span>
+                    </div>
+                    <div class="cadence-item">
+                      <span class="cadence-platform">Instagram</span>
+                      <span class="cadence-count">7 posts / week</span>
+                    </div>
+                    <div class="cadence-item">
+                      <span class="cadence-platform">TikTok</span>
+                      <span class="cadence-count">4 posts / week</span>
+                    </div>
+                    <div class="cadence-item">
+                      <span class="cadence-platform">Facebook</span>
+                      <span class="cadence-count">3 posts / week</span>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+        </div>
+      </section>
+      </section>
+
+      <!-- ======================================================================= -->
+      <!-- VIEW 7: STREAMS (#view-streams)                                         -->
+      <!-- ======================================================================= -->
+      <section class="view" id="view-streams" aria-labelledby="heading-streams" hidden>
+        <!-- Header -->
+        <header class="view-header">
+          <div class="header-titles">
+            <h1 id="heading-streams" class="view-title">Streams &amp; Social Inbox</h1>
+            <p class="view-subtitle">Real-time multi-channel monitoring, mentions, and community engagement</p>
+          </div>
+        </header>
+
+        <!-- Streams Action Toolbar -->
+        <div class="streams-toolbar">
+          <div class="streams-toolbar-left">
+            <div class="live-beacon">
+              <span class="beacon-dot"></span>
+              <span>Live Monitoring</span>
+            </div>
+            <div class="streams-search-input-wrap">
+              <i data-lucide="search"></i>
+              <input type="text" id="stream-search-input" class="streams-search-input" placeholder="Search mentions, authors, keywords..." aria-label="Search social streams">
+            </div>
+          </div>
+
+          <div class="streams-toolbar-right">
+            <div class="stream-filter-chips" role="group" aria-label="Filter stream items">
+              <button type="button" class="stream-filter-chip active" data-stream-filter="all">
+                <i data-lucide="layers"></i>
+                <span>All Feeds</span>
+              </button>
+              <button type="button" class="stream-filter-chip" data-stream-filter="mention">
+                <i data-lucide="at-sign"></i>
+                <span>Mentions</span>
+              </button>
+              <button type="button" class="stream-filter-chip" data-stream-filter="comment">
+                <i data-lucide="message-square"></i>
+                <span>Comments</span>
+              </button>
+            </div>
+            <button type="button" id="btn-refresh-streams" class="btn-secondary btn-sm" aria-label="Refresh streams">
+              <i data-lucide="refresh-cw"></i>
+              <span>Refresh</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Horizontal Scroll Streams Container (Deck) -->
+        <div id="streams-container" class="streams-horizontal-deck" aria-label="Real-time multi-platform monitoring streams" aria-live="polite">
+          <!-- Dynamically Populated by renderStreams() -->
+        </div>
+      </section>
+
+      <!-- ======================================================================= -->
+      <!-- VIEW 8: RSS FEED (#view-rssFeed)                                        -->
+      <!-- ======================================================================= -->
+      <section class="view" id="view-rssFeed" aria-labelledby="heading-rssFeed" hidden>
+        <!-- Header -->
+        <header class="view-header">
+          <div class="header-titles">
+            <h1 id="heading-rssFeed" class="view-title">RSS Feeds</h1>
+            <p class="view-subtitle">Monitor website content and auto-post articles with images &amp; snippets to your channels</p>
+          </div>
+          <div class="rss-header-autopost-toggle">
+            <span id="rss-autopost-status-badge" class="rss-autopost-status off">
+              <span class="status-dot"></span>
+              <span id="rss-autopost-status-text">Auto-Post: OFF</span>
+            </span>
+            <label class="toggle-switch" title="Turn RSS Auto-Posting On or Off">
+              <input type="checkbox" id="rss-autopost-toggle" aria-label="Toggle RSS Auto-Post">
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+        </header>
+
+        <div class="rss-layout">
+          <!-- Auto-Post Settings Card -->
+          <div class="card rss-autopost-card" id="rss-autopost-panel">
+            <div class="panel-header">
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <h2 class="panel-title">
+                  <i data-lucide="zap" style="width:16px;height:16px;color:var(--accent-blue);"></i>
+                  RSS Auto-Post Automation
+                </h2>
+                <span id="rss-autopost-count-badge" class="panel-tag">0 Auto-Posted</span>
+              </div>
+              <button type="button" id="btn-run-rss-autopost" class="btn-primary btn-sm" title="Auto-post unposted RSS articles now">
+                <i data-lucide="send"></i>
+                <span>Auto-Post Now</span>
+              </button>
+            </div>
+            <div class="rss-autopost-controls">
+              <div class="rss-autopost-group">
+                <span class="form-label">Target Platforms</span>
+                <div class="rss-autopost-platforms" id="rss-autopost-platforms">
+                  <button type="button" class="rss-platform-chip active" data-platform="twitter" aria-pressed="true">Twitter / X</button>
+                  <button type="button" class="rss-platform-chip active" data-platform="linkedin" aria-pressed="true">LinkedIn</button>
+                  <button type="button" class="rss-platform-chip" data-platform="instagram" aria-pressed="false">Instagram</button>
+                  <button type="button" class="rss-platform-chip" data-platform="facebook" aria-pressed="false">Facebook</button>
+                  <button type="button" class="rss-platform-chip" data-platform="tiktok" aria-pressed="false">TikTok</button>
+                </div>
+              </div>
+              <div class="rss-autopost-group">
+                <label class="form-label" for="rss-autopost-mode">Action</label>
+                <select id="rss-autopost-mode" class="form-select">
+                  <option value="schedule">Schedule to Optimal Slot</option>
+                  <option value="publish">Publish Immediately</option>
+                </select>
+              </div>
+              <div class="rss-autopost-group rss-autopost-includes">
+                <span class="form-label">Post Content</span>
+                <div class="rss-include-checks">
+                  <label class="rss-check-label">
+                    <input type="checkbox" id="rss-include-image" checked>
+                    <span>Attach Image</span>
+                  </label>
+                  <label class="rss-check-label">
+                    <input type="checkbox" id="rss-include-snippet" checked>
+                    <span>Include Snippet</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Add Feed Form -->
+          <div class="card">
+            <div class="panel-header">
+              <h2 class="panel-title">Add RSS Feed</h2>
+            </div>
+            <div class="rss-add-form">
+              <div class="form-group" style="flex:1; min-width: 200px;">
+                <label for="rss-url-input" class="form-label">Feed URL</label>
+                <input type="url" id="rss-url-input" class="form-control" placeholder="https://example.com/feed.xml">
+              </div>
+              <div class="form-group" style="min-width: 160px;">
+                <label for="rss-name-input" class="form-label">Feed Name</label>
+                <input type="text" id="rss-name-input" class="form-control" placeholder="My Blog Feed">
+              </div>
+              <div class="form-group">
+                <span class="form-label">&nbsp;</span>
+                <button type="button" id="btn-add-rss" class="btn-primary">
+                  <i data-lucide="plus" aria-hidden="true"></i>
+                  <span>Add Feed</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Feeds Container (JS-populated) -->
+          <div id="rss-feeds-container" class="rss-feeds-grid" aria-live="polite">
+            <!-- Empty State (shown when no feeds) -->
+            <div id="rss-empty-state" class="rss-empty-state card">
+              <i data-lucide="rss" aria-hidden="true"></i>
+              <h3>No RSS Feeds Added</h3>
+              <p>Add an RSS feed URL above to start monitoring website content. You can share articles directly to your social channels.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================================================================= -->
+      <!-- VIEW 9: SOCIAL LISTENING & BUZZ (#view-socialListening)                 -->
+      <!-- ======================================================================= -->
+      <section class="view" id="view-socialListening" aria-labelledby="heading-socialListening" hidden>
+        <header class="view-header">
+          <div class="header-titles">
+            <h1 id="heading-socialListening" class="view-title">Social Listening &amp; Buzz</h1>
+            <p class="view-subtitle">Track what's trending across all platforms or individual channels by your followed topics</p>
+          </div>
+          <div class="header-actions" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <button type="button" id="btn-refresh-buzz" class="btn-secondary btn-sm">
+              <i data-lucide="refresh-cw"></i>
+              <span>Refresh Trends</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- Topics to Follow Selector -->
+        <div class="card listening-topics-card">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">
+                <i data-lucide="hash" style="width:16px;height:16px;color:var(--accent-blue);"></i>
+                Topics to Follow
+              </h2>
+              <p class="panel-subtitle">Select topics to monitor for live buzz notifications and trending conversations</p>
+            </div>
+            <div class="listening-custom-topic-wrap">
+              <input type="text" id="listening-custom-topic-input" class="form-control" placeholder="Add custom topic (e.g. Crypto, Design)..." maxlength="30">
+              <button type="button" id="btn-add-listening-topic" class="btn-primary btn-sm">
+                <i data-lucide="plus"></i>
+                <span>Follow</span>
+              </button>
+            </div>
+          </div>
+          <div id="listening-topics-bar" class="listening-topics-bar" role="group" aria-label="Social listening topics"></div>
+        </div>
+
+        <!-- Platform Filter Tabs & Search -->
+        <div class="listening-toolbar">
+          <div id="listening-platform-tabs" class="listening-platform-tabs" role="tablist" aria-label="Filter trends by platform">
+            <button type="button" class="listening-platform-tab active" data-platform="all" role="tab" aria-selected="true">All Platforms</button>
+            <button type="button" class="listening-platform-tab" data-platform="twitter" role="tab" aria-selected="false">Twitter / X</button>
+            <button type="button" class="listening-platform-tab" data-platform="instagram" role="tab" aria-selected="false">Instagram</button>
+            <button type="button" class="listening-platform-tab" data-platform="facebook" role="tab" aria-selected="false">Facebook</button>
+            <button type="button" class="listening-platform-tab" data-platform="linkedin" role="tab" aria-selected="false">LinkedIn</button>
+            <button type="button" class="listening-platform-tab" data-platform="tiktok" role="tab" aria-selected="false">TikTok</button>
+          </div>
+          <div class="listening-search-wrap">
+            <i data-lucide="search" aria-hidden="true"></i>
+            <input type="text" id="listening-search-input" class="form-control" placeholder="Search trending keywords, hashtags...">
+          </div>
+        </div>
+
+        <!-- Buzz KPI Summary Row -->
+        <div id="listening-kpis" class="listening-kpis-grid"></div>
+
+        <!-- Per-Platform Top Trend Spotlight (when viewing All Platforms) -->
+        <div id="listening-platform-spotlight" class="listening-spotlight-grid"></div>
+
+        <!-- Trending Buzz Feed -->
+        <div class="card listening-feed-card">
+          <div class="panel-header">
+            <h2 class="panel-title">
+              <i data-lucide="trending-up" style="width:16px;height:16px;color:#f97316;"></i>
+              <span id="listening-feed-heading">Trending Across All Platforms</span>
+            </h2>
+            <span id="listening-results-count" class="panel-tag">0 Trends</span>
+          </div>
+          <div id="listening-trends-grid" class="listening-trends-grid" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- ======================================================================= -->
+      <!-- VIEW 10: AD MANAGER (#view-ads)                                         -->
+      <!-- ======================================================================= -->
+      <section class="view" id="view-ads" aria-labelledby="heading-ads" hidden>
+        <header class="view-header">
+          <div class="header-titles">
+            <h1 id="heading-ads" class="view-title">Ad Manager</h1>
+            <p class="view-subtitle">Connect ad platforms per channel, launch targeted campaigns, and monitor live ROI &amp; spend</p>
+          </div>
+          <div class="header-actions" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <button type="button" id="btn-ads-refresh" class="btn-secondary btn-sm">
+              <i data-lucide="refresh-cw"></i>
+              <span>Sync Ad Metrics</span>
+            </button>
+            <button type="button" id="btn-open-run-ad" class="btn-primary btn-sm">
+              <i data-lucide="plus"></i>
+              <span>Run New Ad</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- Platform Selector Tabs -->
+        <div class="ads-platform-toolbar">
+          <div id="ads-platform-tabs" class="ads-platform-tabs" role="tablist" aria-label="Select social platform for ads">
+            <button type="button" class="ads-platform-tab active" data-platform="all" role="tab" aria-selected="true">All Platforms</button>
+            <button type="button" class="ads-platform-tab" data-platform="twitter" role="tab" aria-selected="false">Twitter / X</button>
+            <button type="button" class="ads-platform-tab" data-platform="instagram" role="tab" aria-selected="false">Instagram</button>
+            <button type="button" class="ads-platform-tab" data-platform="facebook" role="tab" aria-selected="false">Facebook</button>
+            <button type="button" class="ads-platform-tab" data-platform="linkedin" role="tab" aria-selected="false">LinkedIn</button>
+            <button type="button" class="ads-platform-tab" data-platform="tiktok" role="tab" aria-selected="false">TikTok</button>
+          </div>
+          <select id="ads-status-filter" class="form-select" aria-label="Filter ad campaigns by status">
+            <option value="all">All Statuses</option>
+            <option value="active">Active</option>
+            <option value="scheduled">Scheduled</option>
+            <option value="paused">Paused</option>
+            <option value="completed">Completed</option>
+          </select>
+        </div>
+
+        <!-- Connected Ad Platforms Panel (per social platform) -->
+        <div class="card ads-connections-card">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">
+                <i data-lucide="plug-zap" style="width:16px;height:16px;color:var(--accent-blue);"></i>
+                <span id="ads-connections-heading">Connected Ad Platforms Across Channels</span>
+              </h2>
+              <p class="panel-subtitle">Connect native ad networks &amp; pixels within each social platform to run campaigns directly</p>
+            </div>
+            <span id="ads-connected-count" class="panel-tag">0 Connected</span>
+          </div>
+          <div id="ads-connections-grid" class="ads-connections-grid" aria-live="polite"></div>
+        </div>
+
+        <!-- Ad Performance KPIs -->
+        <div id="ads-kpis-grid" class="ads-kpis-grid"></div>
+
+        <!-- Ad Performance Chart -->
+        <div class="card ads-chart-card">
+          <div class="panel-header">
+            <h2 class="panel-title">
+              <i data-lucide="bar-chart-2" style="width:16px;height:16px;color:#10b981;"></i>
+              <span>Ad Spend vs. Conversions by Campaign</span>
+            </h2>
+            <span id="ads-chart-subtitle" class="panel-tag">Live Performance</span>
+          </div>
+          <div class="ads-chart-wrap">
+            <canvas id="chart-ads-performance" aria-label="Ad campaign spend and conversions chart" role="img"></canvas>
+          </div>
+        </div>
+
+        <!-- Ad Campaigns Monitor -->
+        <div class="card ads-campaigns-card">
+          <div class="panel-header">
+            <h2 class="panel-title">
+              <i data-lucide="activity" style="width:16px;height:16px;color:#f59e0b;"></i>
+              <span id="ads-campaigns-heading">Active &amp; Monitored Ad Campaigns</span>
+            </h2>
+            <span id="ads-campaigns-count" class="panel-tag">0 Campaigns</span>
+          </div>
+          <div id="ads-campaigns-list" class="ads-campaigns-list" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- ======================================================================= -->
+      <!-- VIEW 11: UNIFIED INBOX, APPROVALS & CRM LEADS (#view-inbox)             -->
+      <!-- ======================================================================= -->
+      <section class="view" id="view-inbox" aria-labelledby="heading-inbox" hidden>
+        <header class="view-header">
+          <div class="header-titles">
+            <h1 id="heading-inbox" class="view-title">Unified Inbox &amp; Approvals</h1>
+            <p class="view-subtitle">Centralized DMs, comments, team post sign-offs &amp; CRM lead attribution — no enterprise paywall</p>
+          </div>
+          <div class="header-actions" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <button type="button" id="btn-inbox-mark-all-read" class="btn-secondary btn-sm">
+              <i data-lucide="check-check"></i>
+              <span>Resolve Selected</span>
+            </button>
+            <button type="button" id="btn-inbox-compose" class="btn-primary btn-sm">
+              <i data-lucide="plus"></i>
+              <span>New Post</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- Sub-tabs: Social Inbox | Approval Queue | Tracked CRM Leads -->
+        <div class="inbox-tabs-bar" id="inbox-tabs-bar" role="tablist">
+          <button type="button" class="inbox-tab-btn active" data-inbox-tab="messages" role="tab" aria-selected="true">
+            <i data-lucide="inbox"></i>
+            <span>Social Inbox</span>
+            <span id="inbox-tab-count-messages" class="counter-badge">0</span>
+          </button>
+          <button type="button" class="inbox-tab-btn" data-inbox-tab="approvals" role="tab" aria-selected="false">
+            <i data-lucide="check-square"></i>
+            <span>Approval Queue</span>
+            <span id="inbox-tab-count-approvals" class="counter-badge">0</span>
+          </button>
+          <button type="button" class="inbox-tab-btn" data-inbox-tab="leads" role="tab" aria-selected="false">
+            <i data-lucide="briefcase"></i>
+            <span>CRM Lead Attribution</span>
+            <span id="inbox-tab-count-leads" class="counter-badge">0</span>
+          </button>
+        </div>
+
+        <!-- KPI Summary Strip -->
+        <div id="inbox-kpi-strip" class="inbox-kpi-strip"></div>
+
+        <!-- Tab 1: Unified Social Inbox -->
+        <div id="inbox-panel-messages" class="inbox-panel">
+          <div class="card inbox-filter-card">
+            <div class="inbox-filters-row">
+              <select id="inbox-filter-platform" class="form-select" aria-label="Filter inbox by platform">
+                <option value="all">All Platforms</option>
+                <option value="twitter">Twitter / X</option>
+                <option value="instagram">Instagram</option>
+                <option value="facebook">Facebook</option>
+                <option value="linkedin">LinkedIn</option>
+                <option value="tiktok">TikTok</option>
+              </select>
+              <select id="inbox-filter-type" class="form-select" aria-label="Filter inbox by message type">
+                <option value="all">All Types</option>
+                <option value="dm">Direct Messages</option>
+                <option value="comment">Comments</option>
+                <option value="mention">Mentions</option>
+              </select>
+              <select id="inbox-filter-status" class="form-select" aria-label="Filter inbox by status">
+                <option value="open">Open Only</option>
+                <option value="resolved">Resolved</option>
+                <option value="all">All Statuses</option>
+              </select>
+              <input type="search" id="inbox-search" class="form-control" placeholder="Search sender, handle or message..." aria-label="Search social inbox">
+            </div>
+          </div>
+          <div id="inbox-messages-list" class="inbox-messages-list" aria-live="polite"></div>
+        </div>
+
+        <!-- Tab 2: Team Approval Queue -->
+        <div id="inbox-panel-approvals" class="inbox-panel" hidden>
+          <div id="approvals-list" class="approvals-list" aria-live="polite"></div>
+        </div>
+
+        <!-- Tab 3: CRM Lead Attribution -->
+        <div id="inbox-panel-leads" class="inbox-panel" hidden>
+          <div id="crm-leads-list" class="crm-leads-list" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- ======================================================================= -->
+      <!-- VIEW 12: CONTENT LIBRARY & BULK CSV SCHEDULER (#view-library)           -->
+      <!-- ======================================================================= -->
+      <section class="view" id="view-library" aria-labelledby="heading-library" hidden>
+        <header class="view-header">
+          <div class="header-titles">
+            <h1 id="heading-library" class="view-title">Content Library &amp; Bulk Scheduler</h1>
+            <p class="view-subtitle">Evergreen auto-recycling queue &amp; multi-post CSV batch scheduler</p>
+          </div>
+          <div class="header-actions" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <label class="evergreen-master-toggle" title="Automatically recycle evergreen posts into open calendar slots">
+              <input type="checkbox" id="evergreen-auto-recycle-toggle" checked>
+              <span>Auto-Recycle Evergreen</span>
+            </label>
+            <button type="button" id="btn-add-library-item" class="btn-primary btn-sm">
+              <i data-lucide="plus"></i>
+              <span>Save Template</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- Sub-tabs: Evergreen Library | Bulk CSV Scheduler -->
+        <div class="inbox-tabs-bar" id="library-tabs-bar" role="tablist">
+          <button type="button" class="library-tab-btn active" data-library-tab="evergreen" role="tab" aria-selected="true">
+            <i data-lucide="repeat"></i>
+            <span>Evergreen Library</span>
+            <span id="library-count-evergreen" class="counter-badge">0</span>
+          </button>
+          <button type="button" class="library-tab-btn" data-library-tab="bulk" role="tab" aria-selected="false">
+            <i data-lucide="upload-cloud"></i>
+            <span>Bulk CSV Scheduler</span>
+          </button>
+        </div>
+
+        <!-- Tab 1: Evergreen Content Library -->
+        <div id="library-panel-evergreen" class="library-panel">
+          <div id="library-add-drawer" class="card library-add-drawer" hidden>
+            <div class="panel-header">
+              <h2 class="panel-title">Save New Evergreen Template</h2>
+              <button type="button" id="btn-close-library-drawer" class="btn-icon-xs" aria-label="Close"><i data-lucide="x"></i></button>
+            </div>
+            <div class="form-row two-col" style="margin-top:10px;">
+              <div class="form-group">
+                <label class="form-label" for="lib-new-title">Template Title</label>
+                <input type="text" id="lib-new-title" class="form-control" placeholder="e.g., Weekly Product Tip">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="lib-new-category">Category</label>
+                <select id="lib-new-category" class="form-select">
+                  <option value="Evergreen Tip">Evergreen Tip</option>
+                  <option value="Case Study">Case Study</option>
+                  <option value="Product Highlight">Product Highlight</option>
+                  <option value="Thought Leadership">Thought Leadership</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-group" style="margin-top:10px;">
+              <label class="form-label" for="lib-new-content">Post Caption</label>
+              <textarea id="lib-new-content" class="form-control" rows="3" placeholder="Write reusable copy with #hashtags and UTM link..."></textarea>
+            </div>
+            <div class="form-row two-col" style="margin-top:10px;">
+              <div class="form-group">
+                <label class="form-label" for="lib-new-platform">Primary Platform</label>
+                <select id="lib-new-platform" class="form-select">
+                  <option value="linkedin">LinkedIn</option>
+                  <option value="twitter">Twitter / X</option>
+                  <option value="instagram">Instagram</option>
+                  <option value="facebook">Facebook</option>
+                  <option value="tiktok">TikTok</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="lib-new-interval">Recycle Every (Days)</label>
+                <input type="number" id="lib-new-interval" class="form-control" min="3" max="90" value="14">
+              </div>
+            </div>
+            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
+              <button type="button" id="btn-save-library-item" class="btn-primary btn-sm">Save to Library</button>
+            </div>
+          </div>
+
+          <div id="evergreen-library-grid" class="evergreen-library-grid" aria-live="polite"></div>
+        </div>
+
+        <!-- Tab 2: Bulk CSV Scheduler -->
+        <div id="library-panel-bulk" class="library-panel" hidden>
+          <div class="card bulk-csv-card">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Bulk Upload or Paste CSV Posts</h2>
+                <p class="panel-subtitle">Format: <code>date (YYYY-MM-DD), time (HH:MM), platform, content, campaign</code></p>
+              </div>
+              <button type="button" id="btn-download-csv-template" class="btn-secondary btn-sm">
+                <i data-lucide="download"></i>
+                <span>Sample CSV</span>
+              </button>
+            </div>
+            <div class="bulk-upload-controls" style="margin-top:12px;">
+              <input type="file" id="bulk-csv-file-input" accept=".csv,text/csv" class="form-control" style="max-width:320px;">
+              <button type="button" id="btn-load-sample-csv" class="btn-secondary btn-sm">Load Sample Batch (4 Posts)</button>
+            </div>
+            <div class="form-group" style="margin-top:12px;">
+              <label class="form-label" for="bulk-csv-textarea">CSV Content</label>
+              <textarea id="bulk-csv-textarea" class="form-control" rows="6" placeholder="2026-12-01,09:30,linkedin,Launching our Q4 ROI benchmark report!,Q4-Benchmark&#10;2026-12-02,14:00,twitter,5 ways to cut social reporting time in half.,Productivity"></textarea>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap;">
+              <button type="button" id="btn-parse-bulk-csv" class="btn-secondary btn-sm">
+                <i data-lucide="eye"></i>
+                <span>Preview Batch</span>
+              </button>
+              <button type="button" id="btn-schedule-bulk-csv" class="btn-primary btn-sm" disabled>
+                <i data-lucide="calendar-plus"></i>
+                <span>Schedule All Valid Posts</span>
+              </button>
+            </div>
+            <div id="bulk-csv-preview" class="bulk-csv-preview" style="margin-top:14px;"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================================================================= -->
+      <!-- VIEW 12: START PAGE / LINK-IN-BIO BUILDER (#view-startPage)             -->
+      <!-- ======================================================================= -->
+      <section class="view" id="view-startPage" aria-labelledby="heading-startpage" hidden>
+        <header class="view-header">
+          <div class="header-titles">
+            <h1 id="heading-startpage" class="view-title">Start Page (Link in Bio)</h1>
+            <p class="view-subtitle">Build a mobile-ready micro-landing page for your social bio links with live preview</p>
+          </div>
+          <div class="header-actions">
+            <button type="button" id="btn-copy-startpage-url" class="btn-primary btn-sm">
+              <i data-lucide="copy"></i>
+              <span>Copy Public Link</span>
+            </button>
+          </div>
+        </header>
+
+        <div class="startpage-grid">
+          <div class="card" style="padding:20px;">
+            <h2 class="panel-title" style="margin-bottom:14px;">Page Profile &amp; Links</h2>
+            <div class="form-group" style="margin-bottom:12px;">
+              <label class="form-label" for="sp-bio-name">Display Name</label>
+              <input type="text" id="sp-bio-name" class="form-control" placeholder="NovaTech Official">
+            </div>
+            <div class="form-group" style="margin-bottom:12px;">
+              <label class="form-label" for="sp-bio-handle">Public Handle</label>
+              <input type="text" id="sp-bio-handle" class="form-control" placeholder="@novatech">
+            </div>
+            <div class="form-group" style="margin-bottom:12px;">
+              <label class="form-label" for="sp-bio-tagline">Bio Tagline</label>
+              <textarea id="sp-bio-tagline" class="form-control" rows="2" placeholder="Automating multi-channel social growth &amp; attribution."></textarea>
+            </div>
+            <div class="form-group" style="margin-bottom:16px;">
+              <label class="form-label" for="sp-bio-accent">Accent Theme</label>
+              <select id="sp-bio-accent" class="form-control">
+                <option value="#3b82f6">Electric Blue</option>
+                <option value="#8b5cf6">Vibrant Violet</option>
+                <option value="#10b981">Emerald Green</option>
+                <option value="#f97316">Sunset Orange</option>
+              </select>
+            </div>
+
+            <h3 class="section-label" style="margin:14px 0 8px;">Add Action Link</h3>
+            <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-bottom:14px;">
+              <input type="text" id="sp-new-link-label" class="form-control" placeholder="Button label (e.g. Free Trial)">
+              <input type="url" id="sp-new-link-url" class="form-control" placeholder="https://...">
+              <button type="button" id="btn-sp-add-link" class="btn-primary btn-sm">Add</button>
+            </div>
+            <div id="sp-links-editor-list" class="sp-links-editor-list"></div>
+          </div>
+
+          <div class="card" style="padding:20px;display:flex;flex-direction:column;align-items:center;">
+            <span class="section-label" style="margin-bottom:12px;">Live Mobile Preview</span>
+            <div class="startpage-phone-frame" id="sp-phone-preview"></div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- ========================================================================= -->
+    <!-- COMPOSE MODAL OVERLAY (#compose-modal)                                    -->
+    <!-- ========================================================================= -->
+    <div id="compose-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-heading-compose" hidden>
+      <!-- Backdrop -->
+      <div id="modal-backdrop" class="modal-backdrop" tabindex="-1"></div>
+
+      <!-- Modal Content Dialog -->
+      <div class="modal-card">
+        <!-- Modal Header -->
+        <header class="modal-header">
+          <h2 id="modal-heading-compose" class="modal-title">Quick Compose</h2>
+          <button type="button" id="modal-close" class="btn-icon" aria-label="Close compose modal">
+            <i data-lucide="x" aria-hidden="true"></i>
+          </button>
+        </header>
+
+        <!-- Modal Body -->
+        <div class="modal-body">
+          <!-- Platform Selector Bar -->
+          <fieldset class="modal-section platform-selection">
+            <legend class="visually-hidden">Choose platforms</legend>
+            <div id="modal-platform-selector" class="platform-btn-group" role="group" aria-label="Modal platform selection">
+              <button type="button" class="platform-btn active" data-platform="twitter" aria-pressed="true">
+                <i data-lucide="twitter" aria-hidden="true"></i>
+                <span>Twitter / X</span>
+              </button>
+              <button type="button" class="platform-btn" data-platform="instagram" aria-pressed="false">
+                <i data-lucide="instagram" aria-hidden="true"></i>
+                <span>Instagram</span>
+              </button>
+              <button type="button" class="platform-btn" data-platform="facebook" aria-pressed="false">
+                <i data-lucide="facebook" aria-hidden="true"></i>
+                <span>Facebook</span>
+              </button>
+              <button type="button" class="platform-btn" data-platform="linkedin" aria-pressed="false">
+                <i data-lucide="linkedin" aria-hidden="true"></i>
+                <span>LinkedIn</span>
+              </button>
+              <button type="button" class="platform-btn" data-platform="tiktok" aria-pressed="false">
+                <i data-lucide="video" aria-hidden="true"></i>
+                <span>TikTok</span>
+              </button>
+              <button type="button" class="platform-btn" data-platform="threads" aria-pressed="false">
+                <i data-lucide="at-sign" aria-hidden="true"></i>
+                <span>Threads</span>
+              </button>
+              <button type="button" class="platform-btn" data-platform="bluesky" aria-pressed="false">
+                <i data-lucide="cloud" aria-hidden="true"></i>
+                <span>Bluesky</span>
+              </button>
+              <button type="button" class="platform-btn" data-platform="youtube" aria-pressed="false">
+                <i data-lucide="youtube" aria-hidden="true"></i>
+                <span>YouTube</span>
+              </button>
+            </div>
+          </fieldset>
+
+          <!-- Text Area -->
+          <div class="modal-section editor-section">
+            <label for="modal-compose-text" class="visually-hidden">Quick compose text</label>
+            <textarea id="modal-compose-text" class="compose-textarea" placeholder="What's on your mind?" rows="4"></textarea>
+
+            <div class="editor-meta-bar">
+              <span id="modal-char-counter" class="char-counter" aria-live="polite">0 / 280</span>
+              <button type="button" id="modal-btn-attach-media" class="btn-secondary btn-sm" aria-label="Attach media">
+                <i data-lucide="image" aria-hidden="true"></i>
+                <span>Attach</span>
+              </button>
+            </div>
+
+            <!-- Media Preview -->
+            <div id="modal-media-preview" class="media-preview-container" aria-label="Modal media preview"></div>
+          </div>
+
+          <!-- Publish Timing Mode & Scheduling Controls -->
+          <div class="modal-section schedule-controls-section">
+            <div class="publish-mode-bar" style="margin-bottom:10px;">
+              <div id="modal-compose-publish-mode" class="publish-mode-switch" role="group" aria-label="Quick compose timing mode">
+                <button type="button" class="publish-mode-btn active" data-publish-mode="now" aria-pressed="true">
+                  <i data-lucide="zap" aria-hidden="true"></i>
+                  <span>Post Now</span>
+                </button>
+                <button type="button" class="publish-mode-btn" data-publish-mode="schedule" aria-pressed="false">
+                  <i data-lucide="calendar-clock" aria-hidden="true"></i>
+                  <span>Schedule for Later</span>
+                </button>
+              </div>
+            </div>
+            <p id="modal-compose-now-hint" class="publish-mode-hint">
+              Publishes immediately to selected platforms.
+            </p>
+            <div id="modal-schedule-fields" class="schedule-inputs-row" hidden>
+              <div class="form-group">
+                <label for="modal-schedule-date" class="form-label">Date</label>
+                <input type="date" id="modal-schedule-date" class="form-control date-input">
+              </div>
+
+              <div class="form-group">
+                <label for="modal-schedule-time" class="form-label">Time</label>
+                <input type="time" id="modal-schedule-time" class="form-control time-input">
+              </div>
+
+              <div class="form-group suggestion-group">
+                <span class="form-label">&nbsp;</span>
+                <button type="button" id="modal-btn-suggest-time" class="btn-accent" aria-label="Auto-suggest optimal posting time">
+                  <i data-lucide="sparkles" aria-hidden="true"></i>
+                  <span>✨ Best Time</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Modal Footer Actions -->
+        <footer class="modal-footer actions-row">
+          <button type="button" id="modal-btn-save-draft" class="btn-secondary">
+            <i data-lucide="file-text" aria-hidden="true"></i>
+            <span>Save Draft</span>
+          </button>
+          <div class="publish-buttons-group">
+            <button type="button" id="modal-btn-schedule-post" class="btn-primary" hidden>
+              <i data-lucide="calendar" aria-hidden="true"></i>
+              <span>Schedule Post</span>
+            </button>
+            <button type="button" id="modal-btn-post-now" class="btn-success">
+              <i data-lucide="send" aria-hidden="true"></i>
+              <span>Post Now</span>
+            </button>
+          </div>
+        </footer>
+      </div>
+    </div>
+    <!-- ======================================================================= -->
+    <!-- CONNECT SOCIAL MEDIA ACCOUNT MODAL                                      -->
+    <!-- ======================================================================= -->
+    <div id="connect-account-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-heading-connect-account" hidden>
+      <div id="connect-account-backdrop" class="modal-backdrop" tabindex="-1"></div>
+      <div class="modal-card modal-connect-card">
+        <header class="modal-header">
+          <div class="modal-header-titles">
+            <h2 id="modal-heading-connect-account" class="modal-title">Connected Social Accounts</h2>
+            <p class="modal-subtitle">Authorize social platforms and sync historical engagement data into SocialPulse</p>
+          </div>
+          <button type="button" id="close-connect-modal" class="btn-icon" aria-label="Close modal">
+            <i data-lucide="x" aria-hidden="true"></i>
+          </button>
+        </header>
+
+        <div class="modal-body connect-modal-body">
+          <!-- Platform connection cards list -->
+          <div id="connect-platforms-list" class="connect-platforms-grid">
+            <!-- Dynamically populated by renderConnectPlatformsList() -->
+          </div>
+
+          <!-- Active Connect / Authorize Flow Drawer (appears when connecting a platform) -->
+          <div id="connect-auth-flow" class="connect-auth-flow hidden">
+            <div class="auth-flow-header">
+              <div class="auth-platform-badge" id="auth-flow-badge">
+                <i data-lucide="link" id="auth-flow-icon"></i>
+                <span id="auth-flow-platform-name">Twitter / X</span>
+              </div>
+              <button type="button" id="btn-cancel-auth-flow" class="btn-icon-xs" aria-label="Close connection form">
+                <i data-lucide="x"></i>
+              </button>
+            </div>
+            
+            <div class="auth-flow-form">
+              <!-- Username or Email Address -->
+              <div class="form-group">
+                <label for="auth-input-username" class="form-label">Username or Email Address</label>
+                <div class="input-prefix-wrap">
+                  <span class="input-prefix"><i data-lucide="user" class="input-prefix-icon"></i></span>
+                  <input type="text" id="auth-input-username" class="form-control input-with-icon" placeholder="alex@novatech.io or @novatech" autocomplete="username" />
+                </div>
+              </div>
+
+              <!-- Password or App Token with Toggle -->
+              <div class="form-group">
+                <div class="form-label-row">
+                  <label for="auth-input-password" class="form-label">Account Password / App Token</label>
+                  <span class="form-badge-ssl"><i data-lucide="lock" class="badge-lock-icon"></i> SSL 256-bit</span>
+                </div>
+                <div class="input-password-wrap">
+                  <span class="input-prefix"><i data-lucide="key" class="input-prefix-icon"></i></span>
+                  <input type="password" id="auth-input-password" class="form-control input-with-icon" placeholder="Enter account password or app password" autocomplete="current-password" />
+                  <button type="button" id="btn-toggle-auth-password" class="btn-toggle-password" title="Show or hide password" aria-label="Toggle password visibility">
+                    <i data-lucide="eye" id="icon-toggle-password"></i>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Profile Handle / Display Tag -->
+              <div class="form-group">
+                <label for="auth-input-handle" class="form-label">Profile Handle / Display Tag</label>
+                <div class="input-prefix-wrap">
+                  <span class="input-prefix">@</span>
+                  <input type="text" id="auth-input-handle" class="form-control" placeholder="username" />
+                </div>
+                <span class="form-hint">Displayed across SocialPulse sidebar, stream deck, and calendar cards.</span>
+              </div>
+
+              <!-- Historical Sync Depth -->
+              <div class="form-group">
+                <label for="auth-select-history" class="form-label">Historical Data Sync Depth</label>
+                <select id="auth-select-history" class="form-control">
+                  <option value="30">Last 30 Days (Quick Sync • ~30-50 posts)</option>
+                  <option value="90">Last 90 Days (Quarterly • ~80-120 posts)</option>
+                  <option value="365">Last 1 Year (Deep Sync • ~200-300 posts)</option>
+                  <option value="730" selected>Full 2 Years (730 Days Complete Archive • 500+ posts)</option>
+                </select>
+                <span class="form-hint">Populates SocialPulse Dashboard KPIs, chart trends, audience growth, and content calendar.</span>
+              </div>
+
+              <div class="auth-security-notice">
+                <i data-lucide="shield-check" class="security-notice-icon"></i>
+                <span>Credentials authenticate securely via OAuth 2.0 / API endpoints and are stored in client session memory.</span>
+              </div>
+
+              <div id="auth-sync-progress" class="auth-sync-progress hidden">
+                <div class="sync-spinner-wrap">
+                  <div class="sync-spinner"></div>
+                  <div class="sync-step-text" id="sync-step-status">Authorizing OAuth token with platform...</div>
+                </div>
+                <div class="sync-progress-bar-wrap">
+                  <div class="sync-progress-bar" id="sync-progress-bar" style="width: 20%;"></div>
+                </div>
+              </div>
+
+              <div class="auth-actions-row" id="auth-actions-row">
+                <button type="button" id="btn-cancel-auth" class="btn-secondary">Cancel</button>
+                <button type="button" id="btn-confirm-connect" class="btn-primary">
+                  <i data-lucide="link-2"></i>
+                  <span>Authorize &amp; Collect Historical Data</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======================================================================= -->
+    <!-- KPI PLATFORM BREAKDOWN MODAL                                            -->
+    <!-- ======================================================================= -->
+    <div id="kpi-breakdown-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-kpi-title" hidden>
+      <div id="kpi-breakdown-backdrop" class="modal-backdrop" tabindex="-1"></div>
+      <div class="modal-card modal-kpi-breakdown-card">
+        <header class="modal-header">
+          <div class="modal-header-titles">
+            <div class="modal-badge-row">
+              <span class="kpi-modal-badge" id="modal-kpi-badge">
+                <i data-lucide="layers" id="modal-kpi-icon"></i>
+                <span id="modal-kpi-subtitle">Platform Breakdown</span>
+              </span>
+            </div>
+            <h2 id="modal-kpi-title" class="modal-title">Metric Platform Breakdown</h2>
+            <p class="modal-subtitle" id="modal-kpi-desc">Aggregated stats and platform-by-platform performance.</p>
+          </div>
+          <button type="button" id="close-kpi-breakdown-modal" class="btn-icon" aria-label="Close breakdown modal">
+            <i data-lucide="x" aria-hidden="true"></i>
+          </button>
+        </header>
+
+        <div class="modal-body kpi-breakdown-modal-body">
+          <!-- Total summary banner -->
+          <div class="kpi-modal-summary-banner" id="kpi-modal-summary-banner"></div>
+
+          <!-- Per-platform breakdown list -->
+          <div class="kpi-platforms-breakdown-list" id="kpi-platforms-breakdown-list"></div>
+        </div>
+        
+        <footer class="modal-footer">
+          <button type="button" id="btn-close-kpi-modal" class="btn-secondary">Close</button>
+          <button type="button" id="btn-kpi-modal-action" class="btn-primary">
+            <span>Explore in Full Analytics</span>
+            <i data-lucide="arrow-right"></i>
+          </button>
+        </footer>
+      </div>
+    </div>
+
+    <!-- ======================================================================= -->
+    <!-- EXECUTIVE PRESENTATION REPORT MODAL (#exec-report-modal)                -->
+    <!-- ======================================================================= -->
+    <div id="exec-report-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-exec-report-title" hidden>
+      <div class="modal-backdrop" tabindex="-1"></div>
+      <div class="modal-card" style="max-width:760px;">
+        <header class="modal-header">
+          <div>
+            <h2 id="modal-exec-report-title" class="modal-title">Executive Presentation Report</h2>
+            <p class="modal-subtitle">Client &amp; board-ready summary with ROI attribution — zero manual Excel reformatting</p>
+          </div>
+          <button type="button" id="close-exec-report-modal" class="btn-icon" aria-label="Close executive report modal">
+            <i data-lucide="x" aria-hidden="true"></i>
+          </button>
+        </header>
+        <div id="exec-report-body" class="modal-body" style="max-height:70vh;overflow-y:auto;"></div>
+        <footer class="modal-footer" style="justify-content:space-between;">
+          <button type="button" id="btn-exec-download-csv" class="btn-secondary btn-sm">
+            <i data-lucide="download"></i>
+            <span>Download CSV</span>
+          </button>
+          <div style="display:flex;gap:8px;">
+            <button type="button" id="btn-exec-print" class="btn-primary btn-sm">
+              <i data-lucide="printer"></i>
+              <span>Print / Save PDF</span>
+            </button>
+          </div>
+        </footer>
+      </div>
+    </div>
+
+    <!-- ======================================================================= -->
+    <!-- CUSTOMER AUTH & PLAN UPGRADE MODAL (#customer-auth-modal)               -->
+    <!-- ======================================================================= -->
+    <div id="customer-auth-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="cust-auth-title" hidden>
+      <div class="modal-backdrop" tabindex="-1"></div>
+      <div class="modal-card" style="max-width:440px;">
+        <header class="modal-header">
+          <div>
+            <h2 id="cust-auth-title" class="modal-title">Sign In to SocialPulse</h2>
+            <p class="modal-subtitle" id="cust-auth-sub">Access your scheduled posts, inbox, ads &amp; analytics</p>
+          </div>
+          <button type="button" id="close-cust-auth-modal" class="btn-icon" aria-label="Close"><i data-lucide="x"></i></button>
+        </header>
+        <div id="cust-auth-body" class="modal-body"></div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
