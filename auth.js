@@ -502,7 +502,12 @@
       const data = await res.json();
       if (!res.ok || !data.ok) return { ok: false, error: data.error || 'Registration failed' };
       const localRes = registerCustomer(enriched);
-      return localRes.ok ? localRes : { ok: true, session: { role: 'customer', customerId: data.customer.id, name: data.customer.name, company: data.customer.company, email: data.customer.email, plan: data.customer.tier, status: data.customer.status, currency: data.customer.currency || geo.currency } };
+      const session = localRes.ok
+        ? { ...localRes.session, token: data.token || '' }
+        : { role: 'customer', customerId: data.customer.id, name: data.customer.name, company: data.customer.company, email: data.customer.email, plan: data.customer.tier, status: data.customer.status, currency: data.customer.currency || geo.currency, token: data.token || '' };
+      writeJson(KEYS.USER_SESSION, session);
+      setInfiniteCookie(COOKIE_NAMES.CUSTOMER, session);
+      return { ok: true, session, customer: data.customer };
     } catch {
       return registerCustomer(payload);
     }
@@ -535,6 +540,7 @@
         plan: c.tier,
         status: c.status,
         provider: payload.provider || 'email',
+        token: data.token || '',
         loggedInAt: new Date().toISOString()
       };
       writeJson(KEYS.USER_SESSION, session);
@@ -545,10 +551,17 @@
     }
   }
 
+  function getUserAuthHeaders() {
+    const sess = getCustomerSession();
+    return sess && sess.token ? { 'X-User-Token': sess.token } : {};
+  }
+
   async function fetchUserSocialAccounts(email) {
     if (!email) return null;
     try {
-      const res = await fetch(`/api/user/accounts?email=${encodeURIComponent(email)}`);
+      const res = await fetch(`/api/user/accounts?email=${encodeURIComponent(email)}`, {
+        headers: getUserAuthHeaders()
+      });
       if (!res.ok) return null;
       const data = await res.json();
       return Array.isArray(data.accounts) ? data.accounts : null;
@@ -562,7 +575,7 @@
     try {
       await fetch('/api/user/accounts', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...getUserAuthHeaders() },
         body: JSON.stringify({ email, accounts })
       });
     } catch { /* offline fallback */ }

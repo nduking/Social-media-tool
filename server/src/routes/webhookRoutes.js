@@ -1,5 +1,6 @@
 import express from 'express';
 import { pool, query } from '../db.js';
+import { decryptSecret } from '../crypto.js';
 import { verifyWebhookSignature, normalizeWebhookEvent } from '../gateways/gatewayAdapter.js';
 
 const router = express.Router();
@@ -23,8 +24,9 @@ router.post('/:provider', async (req, res, next) => {
 
   try {
     const gwRes = await query('SELECT webhook_secret_enc FROM payment_gateways WHERE provider = $1', [provider]);
-    const secret = ENV_SECRETS[provider]() || gwRes.rows[0]?.webhook_secret_enc || '';
-    const signatureValid = verifyWebhookSignature(provider, req, secret);
+    const storedSecret = gwRes.rows[0]?.webhook_secret_enc ? decryptSecret(gwRes.rows[0].webhook_secret_enc) : '';
+    const secret = ENV_SECRETS[provider]() || storedSecret || '';
+    const signatureValid = await verifyWebhookSignature(provider, req, secret);
 
     if (!signatureValid) {
       return res.status(401).json({ error: `Invalid ${provider} webhook signature` });

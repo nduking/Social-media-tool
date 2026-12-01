@@ -94,6 +94,9 @@ export async function createCheckoutSession({ provider, customer, tier, billingC
         body: 'grant_type=client_credentials'
       });
       const tokenData = await tokenRes.json();
+      if (!tokenRes.ok || !tokenData.access_token) {
+        throw new Error(tokenData.error_description || 'PayPal OAuth token request failed');
+      }
       const orderRes = await fetch(`${base}/v2/checkout/orders`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${tokenData.access_token}`, 'Content-Type': 'application/json' },
@@ -122,35 +125,159 @@ export async function createCheckoutSession({ provider, customer, tier, billingC
 }
 
 /**
+ * Issues a refund with the upstream payment gateway before updating local state.
+ */
+export async function refundPayment({ provider, txId, amountCents }) {
+  if (!txId) throw new Error('Gateway transaction ID is required to issue a refund');
+
+  switch (provider) {
+    case 'stripe': {
+      const secret = process.env.STRIPE_SECRET_KEY;
+      if (!secret) throw new Error('STRIPE_SECRET_KEY is not configured');
+      const params = new URLSearchParams({ payment_intent: txId });
+      if (amountCents > 0) params.set('amount', String(amountCents));
+      const res = await fetch('https://api.stripe.com/v1/refunds', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${secret}`, 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: params
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message || 'Stripe refund failed');
+      return { provider, refundId: data.id, status: data.status };
+    }
+
+    case 'paystack': {
+      const secret = process.env.PAYSTACK_SECRET_KEY;
+      if (!secret) throw new Error('PAYSTACK_SECRET_KEY is not configured');
+      const res = await fetch('https://api.paystack.co/refund', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${secret}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ transaction: txId, ...(amountCents > 0 ? { amount: amountCents } : {}) })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.status) throw new Error(data.message || 'Paystack refund failed');
+      return { provider, refundId: String(data.data?.id || txId), status: 'refunded' };
+    }
+
+    case 'flutterwave': {
+      const secret = process.env.FLUTTERWAVE_SECRET_KEY;
+      if (!secret) throw new Error('FLUTTERWAVE_SECRET_KEY is not configured');
+      const res = await fetch(`https://api.flutterwave.com/v3/transactions/${encodeURIComponent(txId)}/refund`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${secret}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(amountCents > 0 ? { amount: (amountCents / 100).toFixed(2) } : {})
+      });
+      const data = await res.json();
+      if (!res.ok || data.status !== 'success') throw new Error(data.message || 'Flutterwave refund failed');
+      return { provider, refundId: String(data.data?.id || txId), status: 'refunded' };
+    }
+
+    case 'paypal': {
+      const clientId = process.env.PAYPAL_CLIENT_ID;
+      const clientSecret = process.env.PAYPAL_CLIENT_SECRET;
+      if (!clientId || !clientSecret) throw new Error('PAYPAL_CLIENT_ID / PAYPAL_CLIENT_SECRET not configured');
+      const base = process.env.PAYPAL_ENV === 'live' ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com';
+      const tokenRes = await fetch(`${base}/v1/oauth2/token`, {
+        method: 'POST',
+        headers: {
+          Authorization: 'Basic ' + Buffer.from(`${clientId}:${clientSecret}`).toString('base64'),
+          'Content-Type': 'application/x-www-form-urlencoded'
+        },
+        body: 'grant_type=client_credentials'
+      });
+      const tokenData = await tokenRes.json();
+      if (!tokenRes.ok || !tokenData.access_token) throw new Error('PayPal OAuth token request failed');
+      const res = await fetch(`${base}/v2/payments/captures/${encodeURIComponent(txId)}/refund`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${tokenData.access_token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({})
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || 'PayPal refund failed');
+      return { provider, refundId: data.id, status: data.status };
+    }
+
+    default:
+      throw new Error(`Unsupported payment gateway: ${provider}`);
+  }
+}
+
+/**
  * Cryptographic Webhook Signature Verification per Provider
  */
-export function verifyWebhookSignature(provider, req, secret) {
+export async function verifyWebhookSignature(provider, req, secret) {
   const rawBody = req.rawBody || '';
 
   if (provider === 'stripe') {
-    const sigHeader = req.headers['stripe-signature'] || '';
-    const parts = Object.fromEntries(sigHeader.split(',').map(kv => kv.split('=')));
+    const sigHeader = String(req.headers['stripe-signature'] || '');
+    const parts = Object.fromEntries(
+      sigHeader.split(',').map(kv => {
+        const idx = kv.indexOf('=');
+        return idx > 0 ? [kv.slice(0, idx).trim(), kv.slice(idx + 1).trim()] : ['', ''];
+      })
+    );
     if (!parts.t || !parts.v1 || !secret) return false;
     const expected = crypto.createHmac('sha256', secret).update(`${parts.t}.${rawBody}`).digest('hex');
-    return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(parts.v1));
+    const a = Buffer.from(expected, 'utf8');
+    const b = Buffer.from(parts.v1, 'utf8');
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
   }
 
   if (provider === 'paystack') {
-    const sig = req.headers['x-paystack-signature'] || '';
+    const sig = String(req.headers['x-paystack-signature'] || '');
     if (!sig || !secret) return false;
     const expected = crypto.createHmac('sha512', secret).update(rawBody).digest('hex');
-    return sig.length === expected.length && crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(sig));
+    const a = Buffer.from(expected, 'utf8');
+    const b = Buffer.from(sig, 'utf8');
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
   }
 
   if (provider === 'flutterwave') {
-    const verifHash = req.headers['verif-hash'] || '';
+    const verifHash = String(req.headers['verif-hash'] || '');
     if (!verifHash || !secret) return false;
-    return verifHash.length === secret.length && crypto.timingSafeEqual(Buffer.from(verifHash), Buffer.from(secret));
+    const a = Buffer.from(verifHash, 'utf8');
+    const b = Buffer.from(secret, 'utf8');
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
   }
 
   if (provider === 'paypal') {
-    // PayPal requires transmission-sig + cert/webhook_id; validate presence here & optionally verify via PayPal /v1/notifications/verify-webhook-signature
-    return Boolean(req.headers['paypal-transmission-sig'] && req.headers['paypal-transmission-id']);
+    const transmissionSig = req.headers['paypal-transmission-sig'];
+    const transmissionId = req.headers['paypal-transmission-id'];
+    const transmissionTime = req.headers['paypal-transmission-time'];
+    const certUrl = req.headers['paypal-cert-url'];
+    const authAlgo = req.headers['paypal-auth-algo'];
+    if (!transmissionSig || !transmissionId || !transmissionTime || !certUrl || !authAlgo || !secret) {
+      return false;
+    }
+    const clientId = process.env.PAYPAL_CLIENT_ID;
+    const clientSecret = process.env.PAYPAL_CLIENT_SECRET;
+    if (!clientId || !clientSecret) return false;
+    const base = process.env.PAYPAL_ENV === 'live' ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com';
+    const tokenRes = await fetch(`${base}/v1/oauth2/token`, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Basic ' + Buffer.from(`${clientId}:${clientSecret}`).toString('base64'),
+        'Content-Type': 'application/x-www-form-urlencoded'
+      },
+      body: 'grant_type=client_credentials'
+    });
+    const tokenData = await tokenRes.json();
+    if (!tokenRes.ok || !tokenData.access_token) return false;
+    const verifyRes = await fetch(`${base}/v1/notifications/verify-webhook-signature`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${tokenData.access_token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        auth_algo: authAlgo,
+        cert_url: certUrl,
+        transmission_id: transmissionId,
+        transmission_sig: transmissionSig,
+        transmission_time: transmissionTime,
+        webhook_id: secret,
+        webhook_event: req.body
+      })
+    });
+    const verifyData = await verifyRes.json();
+    return verifyRes.ok && verifyData.verification_status === 'SUCCESS';
   }
 
   return false;

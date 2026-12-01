@@ -1,4 +1,4 @@
-﻿import http from 'http';
+import http from 'http';
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
@@ -14,20 +14,59 @@ const PORT = Number(process.env.PORT) || 8080;
 const ADMIN_EMAIL = (process.env.SP_ADMIN_EMAIL || 'admin@socialpulse.io').trim().toLowerCase();
 const ADMIN_PASSWORD = process.env.SP_ADMIN_PASSWORD || 'Admin@2026!';
 const ADMIN_TOKEN = process.env.SP_ADMIN_TOKEN || 'sp-dev-admin-2026';
+const SESSION_SECRET = process.env.SP_SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 
-// Password hashing (Node built-in crypto, zero dependencies)
+// Password hashing (Node built-in crypto.scryptSync with per-user random salt)
 function hashPassword(password) {
   if (!password) return '';
-  return 'sha256:' + crypto.createHash('sha256').update('sp-pw-salt-v1:' + String(password)).digest('hex');
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(String(password), salt, 64).toString('hex');
+  return `scrypt:${salt}:${derived}`;
 }
 
 function verifyPassword(plain, stored) {
   if (!stored) return true;
+  if (stored.startsWith('scrypt:')) {
+    const [, salt, expectedHex] = stored.split(':');
+    if (!salt || !expectedHex) return false;
+    const derived = crypto.scryptSync(String(plain), salt, 64);
+    const expected = Buffer.from(expectedHex, 'hex');
+    return derived.length === expected.length && crypto.timingSafeEqual(derived, expected);
+  }
   if (stored.startsWith('sha256:')) {
-    return hashPassword(plain) === stored;
+    const legacy = 'sha256:' + crypto.createHash('sha256').update('sp-pw-salt-v1:' + String(plain)).digest('hex');
+    const a = Buffer.from(legacy);
+    const b = Buffer.from(stored);
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
   }
   // Legacy plaintext compatibility
   return String(plain) === String(stored);
+}
+
+function issueUserToken(email) {
+  const payload = Buffer.from(JSON.stringify({
+    email: String(email).trim().toLowerCase(),
+    exp: Date.now() + 7 * 24 * 3600_000
+  })).toString('base64url');
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+function verifyUserToken(token) {
+  if (!token || typeof token !== 'string' || !token.includes('.')) return null;
+  const [payload, sig] = token.split('.');
+  if (!payload || !sig) return null;
+  const expected = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (!data?.email || (data.exp && Date.now() > data.exp)) return null;
+    return data;
+  } catch {
+    return null;
+  }
 }
 
 function sanitizeCustomer(c) {
@@ -219,15 +258,34 @@ function sendJson(res, status, data) {
     'Content-Type': 'application/json; charset=utf-8',
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, X-Admin-Token'
+    'Access-Control-Allow-Headers': 'Content-Type, X-Admin-Token, X-User-Token, Authorization'
   });
   res.end(JSON.stringify(data));
 }
 
 function requireAdminToken(req, res) {
   const token = (req.headers['x-admin-token'] || '').trim();
-  if (!token || token !== ADMIN_TOKEN) {
+  const a = Buffer.from(token);
+  const b = Buffer.from(ADMIN_TOKEN);
+  if (!token || a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
     sendJson(res, 401, { ok: false, error: 'Unauthorized: valid X-Admin-Token header required.' });
+    return false;
+  }
+  return true;
+}
+
+function requireUserForEmail(req, res, targetEmail) {
+  const adminHeader = (req.headers['x-admin-token'] || '').trim();
+  if (adminHeader && adminHeader.length === ADMIN_TOKEN.length &&
+      crypto.timingSafeEqual(Buffer.from(adminHeader), Buffer.from(ADMIN_TOKEN))) {
+    return true;
+  }
+  const authHeader = String(req.headers['authorization'] || '');
+  const bearer = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : '';
+  const userToken = bearer || String(req.headers['x-user-token'] || '').trim();
+  const claims = verifyUserToken(userToken);
+  if (!claims || claims.email !== String(targetEmail || '').trim().toLowerCase()) {
+    sendJson(res, 401, { ok: false, error: 'Unauthorized: valid user session token required.' });
     return false;
   }
   return true;
@@ -318,7 +376,7 @@ const server = http.createServer(async (req, res) => {
       });
     }
     writeStore(store);
-    return sendJson(res, 200, { ok: true, customer: sanitizeCustomer(cust) });
+    return sendJson(res, 200, { ok: true, customer: sanitizeCustomer(cust), token: issueUserToken(cust.email) });
   }
 
   if (pathname === '/api/public/login' && req.method === 'POST') {
@@ -330,14 +388,23 @@ const server = http.createServer(async (req, res) => {
     const cust = store.customers.find(c => c.email.toLowerCase() === email);
     if (!cust) return sendJson(res, 404, { ok: false, error: 'No account found for this email. Please sign up first.' });
     if (cust.status === 'suspended') return sendJson(res, 403, { ok: false, error: 'Account is suspended. Please contact support.' });
-    if (provider === 'email' && cust.password && !verifyPassword(body.password || '', cust.password)) {
-      return sendJson(res, 401, { ok: false, error: 'Incorrect password.' });
+
+    if (cust.password) {
+      if (provider !== 'email') {
+        return sendJson(res, 401, { ok: false, error: 'This account uses password authentication. Please sign in with email and password.' });
+      }
+      if (!verifyPassword(body.password || '', cust.password)) {
+        return sendJson(res, 401, { ok: false, error: 'Incorrect password.' });
+      }
+      if (!cust.password.startsWith('scrypt:')) {
+        cust.password = hashPassword(body.password || '');
+        writeStore(store);
+      }
+    } else if (provider !== 'email' && cust.provider && cust.provider !== provider) {
+      return sendJson(res, 401, { ok: false, error: `Please sign in with ${cust.provider}.` });
     }
-    if (provider === 'email' && cust.password && !cust.password.startsWith('sha256:')) {
-      cust.password = hashPassword(body.password || '');
-      writeStore(store);
-    }
-    return sendJson(res, 200, { ok: true, customer: sanitizeCustomer(cust) });
+
+    return sendJson(res, 200, { ok: true, customer: sanitizeCustomer(cust), token: issueUserToken(cust.email) });
   }
 
   if (pathname === '/api/admin/login' && req.method === 'POST') {
@@ -361,6 +428,8 @@ const server = http.createServer(async (req, res) => {
 
   if (pathname === '/api/user/accounts' && req.method === 'GET') {
     const email = String(url.searchParams.get('email') || '').trim().toLowerCase();
+    if (!email) return sendJson(res, 400, { ok: false, error: 'Email required' });
+    if (!requireUserForEmail(req, res, email)) return;
     const store = readStore();
     return sendJson(res, 200, { accounts: store.userAccounts[email] || [] });
   }
@@ -370,6 +439,7 @@ const server = http.createServer(async (req, res) => {
     const email = String(body.email || '').trim().toLowerCase();
     const accounts = Array.isArray(body.accounts) ? body.accounts : [];
     if (!email) return sendJson(res, 400, { ok: false, error: 'Email required' });
+    if (!requireUserForEmail(req, res, email)) return;
 
     const store = readStore();
     store.userAccounts[email] = accounts;

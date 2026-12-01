@@ -1,15 +1,26 @@
 import express from 'express';
+import crypto from 'crypto';
 import { query } from '../db.js';
-import { createCheckoutSession } from '../gateways/gatewayAdapter.js';
+import { encryptSecret } from '../crypto.js';
+import { createCheckoutSession, refundPayment } from '../gateways/gatewayAdapter.js';
 
 const router = express.Router();
 
-// Middleware: Simple Admin API Key guard (set ADMIN_API_KEY in .env)
+// Middleware: Admin API Key guard (fails closed unless ALLOW_INSECURE_DEV_ADMIN=true)
 router.use((req, res, next) => {
   const configured = process.env.ADMIN_API_KEY;
-  if (!configured) return next();
-  const provided = req.headers['x-admin-api-key'];
-  if (provided !== configured) return res.status(401).json({ error: 'Unauthorized admin API request' });
+  if (!configured) {
+    if (process.env.ALLOW_INSECURE_DEV_ADMIN === 'true' && process.env.NODE_ENV !== 'production') {
+      return next();
+    }
+    return res.status(503).json({ error: 'ADMIN_API_KEY is not configured on this server.' });
+  }
+  const provided = String(req.headers['x-admin-api-key'] || '');
+  const a = Buffer.from(provided, 'utf8');
+  const b = Buffer.from(configured, 'utf8');
+  if (!provided || a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    return res.status(401).json({ error: 'Unauthorized admin API request' });
+  }
   next();
 });
 
@@ -85,6 +96,8 @@ router.get('/gateways', async (_req, res, next) => {
 router.put('/gateways/:provider', async (req, res, next) => {
   try {
     const { mode = 'sandbox', isConnected = true, publicKey = '', secretKey = '', webhookSecret = '' } = req.body;
+    const encSecret = secretKey ? encryptSecret(secretKey) : '';
+    const encWebhook = webhookSecret ? encryptSecret(webhookSecret) : '';
     const { rows } = await query(
       `UPDATE payment_gateways
        SET mode = $2,
@@ -95,7 +108,7 @@ router.put('/gateways/:provider', async (req, res, next) => {
            updated_at = NOW()
        WHERE provider = $1
        RETURNING provider, display_name, mode, is_connected, public_key, supported_currencies, updated_at`,
-      [req.params.provider, mode, isConnected, publicKey, secretKey, webhookSecret]
+      [req.params.provider, mode, isConnected, publicKey, encSecret, encWebhook]
     );
     if (!rows.length) return res.status(404).json({ error: 'Gateway not found' });
     res.json({ gateway: rows[0] });
@@ -193,9 +206,20 @@ router.post('/payments/checkout', async (req, res, next) => {
 
 router.post('/payments/:id/refund', async (req, res, next) => {
   try {
+    const existing = await query('SELECT * FROM payments WHERE id = $1', [req.params.id]);
+    if (!existing.rows.length) return res.status(404).json({ error: 'Payment not found' });
+    const pay = existing.rows[0];
+    if (pay.status === 'refunded') return res.status(409).json({ error: 'Payment is already refunded' });
+    if (pay.status !== 'succeeded') return res.status(400).json({ error: 'Only succeeded payments can be refunded' });
+
+    const gatewayResult = await refundPayment({
+      provider: pay.gateway_provider,
+      txId: pay.gateway_tx_id,
+      amountCents: pay.amount_cents
+    });
+
     const { rows } = await query(`UPDATE payments SET status = 'refunded' WHERE id = $1 RETURNING *`, [req.params.id]);
-    if (!rows.length) return res.status(404).json({ error: 'Payment not found' });
-    res.json({ payment: rows[0] });
+    res.json({ payment: rows[0], gatewayRefund: gatewayResult });
   } catch (err) { next(err); }
 });
 
