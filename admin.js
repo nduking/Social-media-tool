@@ -14,12 +14,13 @@
     THEME: 'socialpulse_admin_theme_v1'
   };
 
-  function getAdminToken() {
-    const sess = window.SocialPulseAuth && window.SocialPulseAuth.getAdminSession
-      ? window.SocialPulseAuth.getAdminSession()
-      : null;
-    return sess && sess.token ? sess.token : '';
+  // Escape untrusted values before interpolating them into innerHTML templates (text and quoted attributes).
+  const HTML_ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;' };
+  function esc(value) {
+    return String(value ?? '').replace(/[&<>"'`]/g, ch => HTML_ESCAPES[ch]);
   }
+
+  // Admin auth uses an HttpOnly session cookie set by the server; same-origin fetches send it automatically.
 
   const DEFAULT_TIERS = [
     {
@@ -205,7 +206,8 @@
     localStorage.setItem(STORAGE_KEYS.GATEWAYS, JSON.stringify(state.gateways));
     fetch('/api/admin/sync', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Admin-Token': getAdminToken() },
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ customers: state.customers, tiers: state.tiers, emails: state.emails })
     }).catch(() => {});
   }
@@ -263,13 +265,13 @@
     if (filterSel) {
       const cur = filterSel.value || 'all';
       filterSel.innerHTML = `<option value="all">All Tiers</option>` +
-        state.tiers.map(t => `<option value="${t.id}">${t.name}</option>`).join('');
+        state.tiers.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
       filterSel.value = cur;
     }
     const newCustSel = $('#new-cust-tier');
     if (newCustSel) {
       const cur = newCustSel.value || 'standard';
-      newCustSel.innerHTML = state.tiers.map(t => `<option value="${t.id}">${t.name} ($${t.monthlyPrice}/mo)</option>`).join('');
+      newCustSel.innerHTML = state.tiers.map(t => `<option value="${esc(t.id)}">${esc(t.name)} ($${esc(t.monthlyPrice)}/mo)</option>`).join('');
       if (state.tiers.some(t => t.id === cur)) newCustSel.value = cur;
     }
   }
@@ -336,7 +338,7 @@
         return `
           <div class="adm-tier-row">
             <div class="adm-tier-row-top">
-              <span>${t.name} (${list.length} accounts)</span>
+              <span>${esc(t.name)} (${list.length} accounts)</span>
               <span>${formatMoney(mrr, displayCurr)}/mo (${pct}%)</span>
             </div>
             <div class="adm-bar-track"><div class="adm-bar-fill" style="width:${pct}%;background:${col};"></div></div>
@@ -353,8 +355,8 @@
             const due = convertCurrency(c.mrr, 'USD', displayCurr);
             return `
             <div class="adm-alert-item">
-              <div><strong>${c.name}</strong> (${c.company}) — ${formatMoney(due, displayCurr)} past due</div>
-              <button type="button" class="adm-btn adm-btn-outline adm-btn-xs btn-quick-remind" data-cust-id="${c.id}">Send Reminder</button>
+              <div><strong>${esc(c.name)}</strong> (${esc(c.company)}) — ${esc(formatMoney(due, displayCurr))} past due</div>
+              <button type="button" class="adm-btn adm-btn-outline adm-btn-xs btn-quick-remind" data-cust-id="${esc(c.id)}">Send Reminder</button>
             </div>
           `;
           }).join('')
@@ -397,20 +399,20 @@
 
     tbody.innerHTML = list.map(c => `
       <tr>
-        <td><strong>${c.name}</strong><br><small style="color:var(--adm-text-sub);">${c.company} · ${c.email}</small></td>
+        <td><strong>${esc(c.name)}</strong><br><small style="color:var(--adm-text-sub);">${esc(c.company)} · ${esc(c.email)}</small></td>
         <td>
-          <select class="adm-select cust-tier-select" data-cust-id="${c.id}" style="padding:4px 8px;font-size:0.78rem;">
-            ${state.tiers.map(t => `<option value="${t.id}" ${c.tier === t.id ? 'selected' : ''}>${t.name}</option>`).join('')}
+          <select class="adm-select cust-tier-select" data-cust-id="${esc(c.id)}" style="padding:4px 8px;font-size:0.78rem;">
+            ${state.tiers.map(t => `<option value="${esc(t.id)}" ${c.tier === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}
           </select>
         </td>
-        <td><span class="adm-pill st-${c.status}">${c.status.replace('_', ' ')}</span></td>
-        <td>${c.accounts} accts · ${c.postsMonth} posts/mo</td>
-        <td><strong>$${c.mrr}</strong>/mo</td>
-        <td>${c.nextBilling}</td>
+        <td><span class="adm-pill st-${esc(c.status)}">${esc(String(c.status ?? '').replace('_', ' '))}</span></td>
+        <td>${esc(c.accounts)} accts · ${esc(c.postsMonth)} posts/mo</td>
+        <td><strong>$${esc(c.mrr)}</strong>/mo</td>
+        <td>${esc(c.nextBilling)}</td>
         <td>
           <div style="display:flex;gap:6px;">
-            <button type="button" class="adm-btn adm-btn-outline adm-btn-xs btn-cust-email" data-email="${c.email}" data-tpl="${c.status === 'past_due' ? 'reminder' : 'welcome'}">Email</button>
-            <button type="button" class="adm-btn adm-btn-outline adm-btn-xs btn-cust-suspend" data-cust-id="${c.id}">${c.status === 'suspended' ? 'Activate' : 'Suspend'}</button>
+            <button type="button" class="adm-btn adm-btn-outline adm-btn-xs btn-cust-email" data-email="${esc(c.email)}" data-tpl="${c.status === 'past_due' ? 'reminder' : 'welcome'}">Email</button>
+            <button type="button" class="adm-btn adm-btn-outline adm-btn-xs btn-cust-suspend" data-cust-id="${esc(c.id)}">${c.status === 'suspended' ? 'Activate' : 'Suspend'}</button>
           </div>
         </td>
       </tr>
@@ -454,17 +456,17 @@
       <div class="adm-pay-gw-card">
         <div class="adm-tier-card-head">
           <div>
-            <strong>${g.name}</strong>
-            <div style="font-size:0.76rem;color:var(--adm-text-sub);">${g.desc}</div>
+            <strong>${esc(g.name)}</strong>
+            <div style="font-size:0.76rem;color:var(--adm-text-sub);">${esc(g.desc)}</div>
           </div>
           <span class="adm-pill ${g.connected ? 'st-succeeded' : 'st-suspended'}">${g.connected ? (g.mode === 'live' ? 'Live' : 'Sandbox') : 'Disconnected'}</span>
         </div>
         <div style="font-size:0.75rem;color:var(--adm-text-sub);">
-          ${g.connected ? `Key: <code>${g.pubKey || 'configured'}</code>` : 'No API credentials configured'}
+          ${g.connected ? `Key: <code>${esc(g.pubKey || 'configured')}</code>` : 'No API credentials configured'}
         </div>
         <div class="adm-gw-actions">
-          <button type="button" class="adm-btn adm-btn-outline adm-btn-xs btn-gw-config" data-gw-id="${g.id}">Configure Keys</button>
-          ${g.connected ? `<button type="button" class="adm-btn adm-btn-outline adm-btn-xs btn-gw-toggle" data-gw-id="${g.id}">Disconnect</button>` : ''}
+          <button type="button" class="adm-btn adm-btn-outline adm-btn-xs btn-gw-config" data-gw-id="${esc(g.id)}">Configure Keys</button>
+          ${g.connected ? `<button type="button" class="adm-btn adm-btn-outline adm-btn-xs btn-gw-toggle" data-gw-id="${esc(g.id)}">Disconnect</button>` : ''}
         </div>
       </div>
     `).join('');
@@ -503,24 +505,24 @@
         <div class="adm-tier-card ${t.popular ? 'is-popular' : ''}">
           <div class="adm-tier-card-head">
             <div>
-              <strong style="font-size:1.08rem;">${t.name}</strong>
+              <strong style="font-size:1.08rem;">${esc(t.name)}</strong>
               <div style="font-size:0.76rem;color:var(--adm-text-sub);">${subscriberCount} active subscribers</div>
             </div>
-            ${t.ribbon ? `<span class="adm-pill tier-standard">${t.ribbon}</span>` : ''}
+            ${t.ribbon ? `<span class="adm-pill tier-standard">${esc(t.ribbon)}</span>` : ''}
           </div>
-          <div style="font-size:0.82rem;color:var(--adm-text-sub);">${t.tagline}</div>
+          <div style="font-size:0.82rem;color:var(--adm-text-sub);">${esc(t.tagline)}</div>
           <div class="adm-tier-price-row">
-            <strong>$${t.monthlyPrice}</strong><span style="font-size:0.8rem;color:var(--adm-text-sub);">/mo · ₦${(t.monthlyNgn || t.monthlyPrice * 1500).toLocaleString()}/mo</span>
+            <strong>$${esc(t.monthlyPrice)}</strong><span style="font-size:0.8rem;color:var(--adm-text-sub);">/mo · ₦${esc((Number(t.monthlyNgn) || Number(t.monthlyPrice) * 1500).toLocaleString())}/mo</span>
           </div>
           <div style="font-size:0.78rem;color:var(--adm-blue);font-weight:600;">
-            ${t.accountsLimit} Social Accounts · ${t.seatsLimit}
+            ${esc(t.accountsLimit)} Social Accounts · ${esc(t.seatsLimit)}
           </div>
           <ul class="adm-tier-features">
-            ${(t.features || []).slice(0, 6).map(f => `<li>${f}</li>`).join('')}
+            ${(Array.isArray(t.features) ? t.features : []).slice(0, 6).map(f => `<li>${esc(f)}</li>`).join('')}
           </ul>
           <div class="adm-tier-card-actions">
-            <button type="button" class="adm-btn adm-btn-primary adm-btn-xs btn-edit-tier" data-tier-id="${t.id}">Edit Pricing &amp; Features</button>
-            ${['individual', 'standard', 'platinum'].includes(t.id) ? '' : `<button type="button" class="adm-btn adm-btn-outline adm-btn-xs btn-delete-tier" data-tier-id="${t.id}">Delete</button>`}
+            <button type="button" class="adm-btn adm-btn-primary adm-btn-xs btn-edit-tier" data-tier-id="${esc(t.id)}">Edit Pricing &amp; Features</button>
+            ${['individual', 'standard', 'platinum'].includes(t.id) ? '' : `<button type="button" class="adm-btn adm-btn-outline adm-btn-xs btn-delete-tier" data-tier-id="${esc(t.id)}">Delete</button>`}
           </div>
         </div>
       `;
@@ -605,20 +607,20 @@
       const amt = convertCurrency(p.amount, p.currency || 'USD', displayCurr);
       return `
       <tr>
-        <td><code>${p.id}</code></td>
-        <td><strong>${p.customer}</strong><br><small style="color:var(--adm-text-sub);">${p.email}</small></td>
-        <td>${p.plan}</td>
-        <td><strong>${formatMoney(amt, displayCurr)}</strong></td>
-        <td>${p.method}</td>
-        <td>${p.date}</td>
-        <td><span class="adm-pill st-${p.status}">${p.status.replace('_', ' ')}</span></td>
+        <td><code>${esc(p.id)}</code></td>
+        <td><strong>${esc(p.customer)}</strong><br><small style="color:var(--adm-text-sub);">${esc(p.email)}</small></td>
+        <td>${esc(p.plan)}</td>
+        <td><strong>${esc(formatMoney(amt, displayCurr))}</strong></td>
+        <td>${esc(p.method)}</td>
+        <td>${esc(p.date)}</td>
+        <td><span class="adm-pill st-${esc(p.status)}">${esc(String(p.status ?? '').replace('_', ' '))}</span></td>
         <td>
           <div style="display:flex;gap:6px;">
             ${(p.status === 'past_due' || p.status === 'failed') ? `
-              <button type="button" class="adm-btn adm-btn-primary adm-btn-xs btn-pay-mark-paid" data-inv="${p.id}">Mark Paid</button>
-              <button type="button" class="adm-btn adm-btn-outline adm-btn-xs btn-pay-remind" data-email="${p.email}">Remind</button>
+              <button type="button" class="adm-btn adm-btn-primary adm-btn-xs btn-pay-mark-paid" data-inv="${esc(p.id)}">Mark Paid</button>
+              <button type="button" class="adm-btn adm-btn-outline adm-btn-xs btn-pay-remind" data-email="${esc(p.email)}">Remind</button>
             ` : p.status === 'succeeded' ? `
-              <button type="button" class="adm-btn adm-btn-outline adm-btn-xs btn-pay-refund" data-inv="${p.id}">Refund</button>
+              <button type="button" class="adm-btn adm-btn-outline adm-btn-xs btn-pay-refund" data-inv="${esc(p.id)}">Refund</button>
             ` : '—'}
           </div>
         </td>
@@ -662,7 +664,7 @@
       recSel.innerHTML = [
         `<option value="__all_trialing">All Trialing Customers</option>`,
         `<option value="__all_past_due">All Past-Due Customers</option>`,
-        ...state.customers.map(c => `<option value="${c.email}">${c.name} (${c.email}) — ${c.tier}</option>`)
+        ...state.customers.map(c => `<option value="${esc(c.email)}">${esc(c.name)} (${esc(c.email)}) — ${esc(c.tier)}</option>`)
       ].join('');
       if (targetEmail) recSel.value = targetEmail;
     }
@@ -695,10 +697,10 @@
       autoList.innerHTML = state.automations.map(a => `
         <div class="adm-auto-row">
           <div>
-            <strong>${a.title}</strong>
-            <small>${a.desc}</small>
+            <strong>${esc(a.title)}</strong>
+            <small>${esc(a.desc)}</small>
           </div>
-          <input type="checkbox" class="auto-trigger-toggle" data-auto-id="${a.id}" ${a.enabled ? 'checked' : ''} style="width:18px;height:18px;cursor:pointer;">
+          <input type="checkbox" class="auto-trigger-toggle" data-auto-id="${esc(a.id)}" ${a.enabled ? 'checked' : ''} style="width:18px;height:18px;cursor:pointer;">
         </div>
       `).join('');
 
@@ -717,19 +719,19 @@
     if (tbody) {
       tbody.innerHTML = state.emails.map(e => `
         <tr>
-          <td>${e.sentAt}</td>
-          <td>${e.recipient}</td>
-          <td><span class="adm-pill tier-standard">${e.template}</span></td>
-          <td>${e.subject}</td>
-          <td><span class="adm-pill st-succeeded">${e.status}</span></td>
+          <td>${esc(e.sentAt)}</td>
+          <td>${esc(e.recipient)}</td>
+          <td><span class="adm-pill tier-standard">${esc(e.template)}</span></td>
+          <td>${esc(e.subject)}</td>
+          <td><span class="adm-pill st-succeeded">${esc(e.status)}</span></td>
         </tr>
       `).join('');
     }
   }
 
   function renderPlatformHealth() {
-    const totalAccts = state.customers.reduce((s, c) => s + c.accounts, 0);
-    const totalPosts = state.customers.reduce((s, c) => s + c.postsMonth, 0);
+    const totalAccts = state.customers.reduce((s, c) => s + (Number(c.accounts) || 0), 0);
+    const totalPosts = state.customers.reduce((s, c) => s + (Number(c.postsMonth) || 0), 0);
     if ($('#adm-platform-kpis')) {
       $('#adm-platform-kpis').innerHTML = `
         <div class="adm-kpi-card"><span>Connected Social Channels</span><strong>${totalAccts}</strong><small>Across 5 platforms</small></div>
@@ -764,9 +766,13 @@
     if (layout) layout.removeAttribute('hidden');
     loadState();
     try {
-      const res = await fetch('/api/admin/state', {
-        headers: { 'X-Admin-Token': getAdminToken() }
-      });
+      const res = await fetch('/api/admin/state', { credentials: 'same-origin' });
+      if (res.status === 401) {
+        // Session expired or revoked (e.g. server restart): sign out and show the login gate.
+        if (window.SocialPulseAuth) window.SocialPulseAuth.logoutSuperAdmin();
+        lockAdminWorkspace();
+        return;
+      }
       if (res.ok) {
         const srv = await res.json();
         if (Array.isArray(srv.customers) && srv.customers.length) state.customers = srv.customers;

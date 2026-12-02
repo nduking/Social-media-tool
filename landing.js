@@ -207,6 +207,52 @@
     window.location.href = `index.html?plan=${encodeURIComponent(plan)}`;
   }
 
+  const OAUTH_ERROR_MESSAGES = {
+    not_configured: 'That sign-in option isn’t set up on this server yet. Please use email and password.',
+    cancelled: 'Sign-in was cancelled. You can try again or use email and password.',
+    invalid_state: 'Your sign-in session expired. Please try again.',
+    provider_error: 'We couldn’t complete sign-in with that provider. Please try again.',
+    account_exists: 'An account with this email already exists. Sign in with your email and password instead.',
+    suspended: 'This account is suspended. Please contact support.'
+  };
+
+  // Completes the redirect back from /api/auth/<provider>/callback.
+  async function handleOAuthReturn() {
+    const params = new URLSearchParams(window.location.search);
+    const success = params.get('oauth') === 'success';
+    const errorCode = params.get('oauth_error');
+    if (!success && !errorCode) return;
+    // Strip the OAuth params so a refresh doesn't repeat this.
+    window.history.replaceState(null, '', window.location.pathname);
+
+    openModal('lp-login-modal');
+    const fb = $('#login-feedback');
+    const show = (msg, isError) => {
+      if (!fb) return;
+      fb.hidden = false;
+      fb.style.background = isError ? 'rgba(239,68,68,0.14)' : '';
+      fb.style.color = isError ? '#ef4444' : '';
+      fb.textContent = msg;
+    };
+
+    if (errorCode) {
+      show(OAUTH_ERROR_MESSAGES[errorCode] || OAUTH_ERROR_MESSAGES.provider_error, true);
+      return;
+    }
+    const auth = window.SocialPulseAuth;
+    const res = auth && auth.hydrateSessionFromServer
+      ? await auth.hydrateSessionFromServer()
+      : { ok: false, error: 'Sign-in could not be completed.' };
+    if (!res.ok) {
+      show(res.error, true);
+      return;
+    }
+    show(`Authenticated as ${res.session.name}. Opening workspace...`, false);
+    setTimeout(() => {
+      window.location.href = `index.html?plan=${encodeURIComponent(res.session.plan)}`;
+    }, 600);
+  }
+
   let currentBilling = 'monthly';
   let currentCurrency = (window.SocialPulseAuth && window.SocialPulseAuth.getActiveCurrency)
     ? window.SocialPulseAuth.getActiveCurrency()
@@ -263,6 +309,12 @@
     updateSignupTrialNote();
   }
 
+  // Escape tier data (admin/server-controlled) before inserting it into innerHTML.
+  const HTML_ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;' };
+  function esc(value) {
+    return String(value ?? '').replace(/[&<>"'`]/g, ch => HTML_ESCAPES[ch]);
+  }
+
   function syncAdminDefinedTiers() {
     try {
       const raw = localStorage.getItem('socialpulse_saas_tiers_v1');
@@ -277,19 +329,19 @@
           const aNgn = t.annualNgn || (t.annualPrice * 1500);
           return `
           <div class="lp-price-card ${t.popular ? 'lp-price-popular' : t.id === 'platinum' ? 'lp-price-platinum' : ''}">
-            ${t.ribbon ? `<div class="${t.id === 'platinum' ? 'lp-platinum-ribbon' : 'lp-popular-ribbon'}">${t.ribbon}</div>` : ''}
+            ${t.ribbon ? `<div class="${t.id === 'platinum' ? 'lp-platinum-ribbon' : 'lp-popular-ribbon'}">${esc(t.ribbon)}</div>` : ''}
             <div class="lp-price-head">
-              <h3>${t.name}</h3>
-              <p>${t.tagline}</p>
+              <h3>${esc(t.name)}</h3>
+              <p>${esc(t.tagline)}</p>
             </div>
             <div class="lp-price-amount">
               <span class="lp-currency">$</span>
-              <strong class="lp-price-val" data-monthly="${t.monthlyPrice}" data-annual="${t.annualPrice}" data-monthly-ngn="${mNgn}" data-annual-ngn="${aNgn}">${t.monthlyPrice}</strong>
+              <strong class="lp-price-val" data-monthly="${esc(t.monthlyPrice)}" data-annual="${esc(t.annualPrice)}" data-monthly-ngn="${esc(mNgn)}" data-annual-ngn="${esc(aNgn)}">${esc(t.monthlyPrice)}</strong>
               <span class="lp-period">/month</span>
             </div>
-            <button type="button" class="lp-btn ${t.popular || t.id === 'platinum' ? 'lp-btn-primary' : 'lp-btn-outline'} lp-btn-full btn-select-plan" data-plan="${t.id}">Start ${t.name} Trial</button>
+            <button type="button" class="lp-btn ${t.popular || t.id === 'platinum' ? 'lp-btn-primary' : 'lp-btn-outline'} lp-btn-full btn-select-plan" data-plan="${esc(t.id)}">Start ${esc(t.name)} Trial</button>
             <ul class="lp-feature-list">
-              ${(t.features || []).map(f => `<li><i data-lucide="check"></i> <span>${f}</span></li>`).join('')}
+              ${(Array.isArray(t.features) ? t.features : []).map(f => `<li><i data-lucide="check"></i> <span>${esc(f)}</span></li>`).join('')}
             </ul>
           </div>
         `;
@@ -298,7 +350,7 @@
       if (sel) {
         sel.innerHTML = tiers.map(t => {
           const mNgn = t.monthlyNgn || (t.monthlyPrice * 1500);
-          return `<option value="${t.id}" data-name="${t.name}" data-monthly="${t.monthlyPrice}" data-monthly-ngn="${mNgn}">${t.name} — $${t.monthlyPrice}/mo</option>`;
+          return `<option value="${esc(t.id)}" data-name="${esc(t.name)}" data-monthly="${esc(t.monthlyPrice)}" data-monthly-ngn="${esc(mNgn)}">${esc(t.name)} — $${esc(t.monthlyPrice)}/mo</option>`;
         }).join('');
       }
     } catch { /* keep static fallback */ }
@@ -324,13 +376,10 @@
     renderFeatureTab('publish');
     renderDemoStep(0);
 
-    // Inject Google & Microsoft SVG icons into OAuth buttons
+    // Inject the Google SVG icon into the OAuth buttons (Microsoft sign-in is hidden from the UI)
     const gHtml = `${getBrandSvg('google', 18)} <span>Google</span>`;
-    const mHtml = `${getBrandSvg('microsoft', 18)} <span>Microsoft</span>`;
     if ($('#signup-google-btn')) $('#signup-google-btn').innerHTML = gHtml;
     if ($('#login-google-btn')) $('#login-google-btn').innerHTML = gHtml;
-    if ($('#signup-ms-btn')) $('#signup-ms-btn').innerHTML = mHtml;
-    if ($('#login-ms-btn')) $('#login-ms-btn').innerHTML = mHtml;
 
     $$('.lp-theme-btn').forEach(btn => {
       btn.addEventListener('click', () => applyLandingTheme(btn.getAttribute('data-theme-mode')));
@@ -428,16 +477,33 @@
           fb.hidden = false;
           fb.style.background = '';
           fb.style.color = '';
-          fb.textContent = `Redirecting to ${provider} OAuth...`;
+          fb.textContent = `Redirecting to ${provider}...`;
         }
-        setTimeout(() => completeAuth(mode, {
-          name: `Alex (${provider})`,
-          email: `alex@${provider.toLowerCase()}.com`,
-          plan,
-          provider
-        }), 650);
+        if (window.SocialPulseAuth && window.SocialPulseAuth.startOAuth) {
+          window.SocialPulseAuth.startOAuth(provider, plan);
+        }
       });
     });
+
+    // Hide OAuth buttons for providers the server hasn't been configured for.
+    if (window.SocialPulseAuth && window.SocialPulseAuth.getEnabledOAuthProviders) {
+      window.SocialPulseAuth.getEnabledOAuthProviders().then(enabled => {
+        $$('.lp-oauth-action').forEach(btn => {
+          const p = String(btn.getAttribute('data-provider') || '').toLowerCase();
+          if (!enabled.includes(p)) btn.style.display = 'none';
+        });
+        // If no sign-in provider is left, hide the empty row and its "or ... with email" divider.
+        $$('.lp-oauth-row').forEach(row => {
+          const anyVisible = $$('.lp-oauth-action', row).some(b => b.style.display !== 'none');
+          if (anyVisible) return;
+          row.style.display = 'none';
+          const divider = row.nextElementSibling;
+          if (divider && divider.classList.contains('lp-divider')) divider.style.display = 'none';
+        });
+      });
+    }
+
+    handleOAuthReturn();
 
     const signupForm = $('#lp-signup-form');
     if (signupForm) {

@@ -205,22 +205,32 @@ export async function refundPayment({ provider, txId, amountCents }) {
 /**
  * Cryptographic Webhook Signature Verification per Provider
  */
+const STRIPE_TOLERANCE_SECONDS = 300;
+
 export async function verifyWebhookSignature(provider, req, secret) {
   const rawBody = req.rawBody || '';
 
   if (provider === 'stripe') {
     const sigHeader = String(req.headers['stripe-signature'] || '');
-    const parts = Object.fromEntries(
-      sigHeader.split(',').map(kv => {
-        const idx = kv.indexOf('=');
-        return idx > 0 ? [kv.slice(0, idx).trim(), kv.slice(idx + 1).trim()] : ['', ''];
-      })
-    );
-    if (!parts.t || !parts.v1 || !secret) return false;
-    const expected = crypto.createHmac('sha256', secret).update(`${parts.t}.${rawBody}`).digest('hex');
-    const a = Buffer.from(expected, 'utf8');
-    const b = Buffer.from(parts.v1, 'utf8');
-    return a.length === b.length && crypto.timingSafeEqual(a, b);
+    let timestamp = '';
+    const v1Signatures = [];
+    for (const kv of sigHeader.split(',')) {
+      const idx = kv.indexOf('=');
+      if (idx <= 0) continue;
+      const k = kv.slice(0, idx).trim();
+      const v = kv.slice(idx + 1).trim();
+      if (k === 't') timestamp = v;
+      if (k === 'v1') v1Signatures.push(v); // Stripe may send several during secret rotation
+    }
+    if (!timestamp || !v1Signatures.length || !secret) return false;
+    // Reject old (replayed) events: Stripe's recommended tolerance is 5 minutes.
+    const tsSeconds = Number(timestamp);
+    if (!Number.isFinite(tsSeconds) || Math.abs(Date.now() / 1000 - tsSeconds) > STRIPE_TOLERANCE_SECONDS) return false;
+    const expected = Buffer.from(crypto.createHmac('sha256', secret).update(`${timestamp}.${rawBody}`).digest('hex'), 'utf8');
+    return v1Signatures.some(sig => {
+      const b = Buffer.from(sig, 'utf8');
+      return b.length === expected.length && crypto.timingSafeEqual(expected, b);
+    });
   }
 
   if (provider === 'paystack') {

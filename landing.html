@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+  <script src="https://unpkg.com/lucide@1.85.0/dist/umd/lucide.min.js" integrity="sha384-Kh9++4udz4MtIkBms0wOR5+TTNeUgnyX9IGYS97DBMDkWmxB2AZrNmYowuxrBmKD" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <link rel="stylesheet" href="landing.css">
   <script src="auth.js" defer></script>
   <script src="landing.js" defer></script>
@@ -448,7 +448,6 @@
       <div class="lp-modal-body">
         <div class="lp-oauth-row">
           <button type="button" class="lp-oauth-btn lp-oauth-action" data-auth-mode="signup" data-provider="Google" id="signup-google-btn"></button>
-          <button type="button" class="lp-oauth-btn lp-oauth-action" data-auth-mode="signup" data-provider="Microsoft" id="signup-ms-btn"></button>
         </div>
         <div class="lp-divider"><span>or sign up with email</span></div>
         <form id="lp-signup-form" class="lp-auth-form">
@@ -496,7 +495,6 @@
       <div class="lp-modal-body">
         <div class="lp-oauth-row">
           <button type="button" class="lp-oauth-btn lp-oauth-action" data-auth-mode="login" data-provider="Google" id="login-google-btn"></button>
-          <button type="button" class="lp-oauth-btn lp-oauth-action" data-auth-mode="login" data-provider="Microsoft" id="login-ms-btn"></button>
         </div>
         <div class="lp-divider"><span>or log in with email</span></div>
         <form id="lp-login-form" class="lp-auth-form">

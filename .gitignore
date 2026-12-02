@@ -1,0 +1,22 @@
+# Secrets — never commit real credentials (copy server/.env.example to server/.env)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Dependencies
+node_modules/
+
+# Runtime data written by the dev server (customer records, password hashes, sessions)
+server/data/
+*.tmp
+
+# OS / editor / tooling
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
+npm-debug.log*
+.playwright-mcp/

@@ -4,7 +4,7 @@
  * ============================================================================
  * Complete Single-Page Application Logic
  * Built in Vanilla JavaScript (No Frameworks, No Build Step)
- * Fictional Tech Startup: NovaTech
+ * Tech Startup: Auxano Support Limited
  * 
  * ARCHITECTURE OVERVIEW:
  * 1. Global Platform Configurations & Vocabulary / Word Banks
@@ -1670,23 +1670,23 @@
     const sixtyDaysAgo = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000);
 
     // Filter time-series records for current and previous 30-day periods
-    const currentPeriodData = state.dailyData.filter(d => 
+    const currentPeriodData = state.dailyData.filter(d =>
       connectedKeys.includes(d.platform) && d.date >= thirtyDaysAgo && d.date <= now
     );
-    const prevPeriodData = state.dailyData.filter(d => 
+    const prevPeriodData = state.dailyData.filter(d =>
       connectedKeys.includes(d.platform) && d.date >= sixtyDaysAgo && d.date < thirtyDaysAgo
     );
 
     // Published posts in last 30 days
-    const publishedRecent = state.posts.filter(p => 
+    const publishedRecent = state.posts.filter(p =>
       connectedKeys.includes(p.platform) && p.status === 'published' && p.date >= thirtyDaysAgo && p.date <= now
     ).length;
-    const publishedPrev = state.posts.filter(p => 
+    const publishedPrev = state.posts.filter(p =>
       connectedKeys.includes(p.platform) && p.status === 'published' && p.date >= sixtyDaysAgo && p.date < thirtyDaysAgo
     ).length;
 
     // Scheduled posts count
-    const scheduledCount = state.posts.filter(p => 
+    const scheduledCount = state.posts.filter(p =>
       connectedKeys.includes(p.platform) && p.status === 'scheduled'
     ).length;
 
@@ -2353,43 +2353,43 @@
      -------------------------------------------------------------------------- */
   const NOTABLE_DATES = [
     // ── GLOBAL HOLIDAYS ────────────────────────────────────────────────────
-    { key: 'new-years',       date: '01-01', name: "New Year's Day",           emoji: '🎆', category: 'holiday',   color: '#f59e0b', tip: 'Reflect & set bold goals — perfect for brand storytelling.' },
-    { key: 'valentines',      date: '02-14', name: "Valentine's Day",          emoji: '❤️',  category: 'holiday',   color: '#ef4444', tip: 'Campaign around appreciation, loyalty & community love.' },
-    { key: 'st-patricks',     date: '03-17', name: "St. Patrick's Day",        emoji: '🍀', category: 'holiday',   color: '#22c55e', tip: 'Lucky-themed content drives fun engagement.' },
-    { key: 'easter-2026',     date: '2026-04-05', name: 'Easter Sunday',       emoji: '🐣', category: 'holiday',   color: '#a78bfa', tip: 'Family & renewal themes resonate widely this day.' },
-    { key: 'easter-2027',     date: '2027-03-28', name: 'Easter Sunday',       emoji: '🐣', category: 'holiday',   color: '#a78bfa', tip: 'Family & renewal themes resonate widely this day.' },
-    { key: 'mothers-day',     date: '05-12', name: "Mother's Day",             emoji: '💐', category: 'holiday',   color: '#f472b6', tip: 'Appreciation posts see 3× higher shares on this date.' },
-    { key: 'fathers-day',     date: '06-15', name: "Father's Day",             emoji: '👔', category: 'holiday',   color: '#60a5fa', tip: 'Celebrate dads with behind-the-scenes team spotlights.' },
-    { key: 'independence-us', date: '07-04', name: 'Independence Day (US)',    emoji: '🗽', category: 'holiday',   color: '#3b82f6', tip: 'Freedom & bold brand values content works well.' },
-    { key: 'halloween',       date: '10-31', name: 'Halloween',                emoji: '🎃', category: 'holiday',   color: '#f97316', tip: 'Creative costumes & spooky brand content go viral.' },
-    { key: 'thanksgiving-us', date: '11-27', name: 'Thanksgiving (US)',        emoji: '🦃', category: 'holiday',   color: '#d97706', tip: 'Gratitude posts perform 2× better today.' },
-    { key: 'christmas-eve',   date: '12-24', name: 'Christmas Eve',            emoji: '🎄', category: 'holiday',   color: '#16a34a', tip: 'Last-minute gift guide & warm brand messages today.' },
-    { key: 'christmas',       date: '12-25', name: 'Christmas Day',            emoji: '🎁', category: 'holiday',   color: '#ef4444', tip: 'Celebrate the community with heartfelt content.' },
-    { key: 'new-years-eve',   date: '12-31', name: "New Year's Eve",           emoji: '🥂', category: 'holiday',   color: '#f59e0b', tip: 'Year-in-review & teaser content drives huge reach.' },
+    { key: 'new-years', date: '01-01', name: "New Year's Day", emoji: '🎆', category: 'holiday', color: '#f59e0b', tip: 'Reflect & set bold goals — perfect for brand storytelling.' },
+    { key: 'valentines', date: '02-14', name: "Valentine's Day", emoji: '❤️', category: 'holiday', color: '#ef4444', tip: 'Campaign around appreciation, loyalty & community love.' },
+    { key: 'st-patricks', date: '03-17', name: "St. Patrick's Day", emoji: '🍀', category: 'holiday', color: '#22c55e', tip: 'Lucky-themed content drives fun engagement.' },
+    { key: 'easter-2026', date: '2026-04-05', name: 'Easter Sunday', emoji: '🐣', category: 'holiday', color: '#a78bfa', tip: 'Family & renewal themes resonate widely this day.' },
+    { key: 'easter-2027', date: '2027-03-28', name: 'Easter Sunday', emoji: '🐣', category: 'holiday', color: '#a78bfa', tip: 'Family & renewal themes resonate widely this day.' },
+    { key: 'mothers-day', date: '05-12', name: "Mother's Day", emoji: '💐', category: 'holiday', color: '#f472b6', tip: 'Appreciation posts see 3× higher shares on this date.' },
+    { key: 'fathers-day', date: '06-15', name: "Father's Day", emoji: '👔', category: 'holiday', color: '#60a5fa', tip: 'Celebrate dads with behind-the-scenes team spotlights.' },
+    { key: 'independence-us', date: '07-04', name: 'Independence Day (US)', emoji: '🗽', category: 'holiday', color: '#3b82f6', tip: 'Freedom & bold brand values content works well.' },
+    { key: 'halloween', date: '10-31', name: 'Halloween', emoji: '🎃', category: 'holiday', color: '#f97316', tip: 'Creative costumes & spooky brand content go viral.' },
+    { key: 'thanksgiving-us', date: '11-27', name: 'Thanksgiving (US)', emoji: '🦃', category: 'holiday', color: '#d97706', tip: 'Gratitude posts perform 2× better today.' },
+    { key: 'christmas-eve', date: '12-24', name: 'Christmas Eve', emoji: '🎄', category: 'holiday', color: '#16a34a', tip: 'Last-minute gift guide & warm brand messages today.' },
+    { key: 'christmas', date: '12-25', name: 'Christmas Day', emoji: '🎁', category: 'holiday', color: '#ef4444', tip: 'Celebrate the community with heartfelt content.' },
+    { key: 'new-years-eve', date: '12-31', name: "New Year's Eve", emoji: '🥂', category: 'holiday', color: '#f59e0b', tip: 'Year-in-review & teaser content drives huge reach.' },
     // ── SOCIAL MEDIA DAYS ──────────────────────────────────────────────────
-    { key: 'smm-day',         date: '06-30', name: 'Social Media Day',         emoji: '📱', category: 'social',    color: '#6366f1', tip: 'Celebrate your community — shout-outs & giveaways rock.' },
-    { key: 'twitter-day',     date: '03-21', name: 'Twitter / X Day',          emoji: '🐦', category: 'social',    color: '#1d9bf0', tip: 'Thread storms & X polls see sky-high engagement today.' },
-    { key: 'instagram-day',   date: '07-16', name: 'Instagram Day',            emoji: '📸', category: 'social',    color: '#e1306c', tip: 'Behind-the-scenes Reels & carousels perform best.' },
-    { key: 'linkedin-day',    date: '05-05', name: 'LinkedIn Day',             emoji: '💼', category: 'social',    color: '#0077b5', tip: 'B2B thought-leadership gets 4× more views today.' },
-    { key: 'tiktok-day',      date: '09-24', name: 'TikTok Day',               emoji: '🎵', category: 'social',    color: '#ff0050', tip: 'Trending sound + duet challenge campaigns win big.' },
-    { key: 'youtube-day',     date: '02-14', name: 'YouTube Day',              emoji: '▶️',  category: 'social',    color: '#ff0000', tip: 'Premiere a behind-the-scenes or best-of video.' },
+    { key: 'smm-day', date: '06-30', name: 'Social Media Day', emoji: '📱', category: 'social', color: '#6366f1', tip: 'Celebrate your community — shout-outs & giveaways rock.' },
+    { key: 'twitter-day', date: '03-21', name: 'Twitter / X Day', emoji: '🐦', category: 'social', color: '#1d9bf0', tip: 'Thread storms & X polls see sky-high engagement today.' },
+    { key: 'instagram-day', date: '07-16', name: 'Instagram Day', emoji: '📸', category: 'social', color: '#e1306c', tip: 'Behind-the-scenes Reels & carousels perform best.' },
+    { key: 'linkedin-day', date: '05-05', name: 'LinkedIn Day', emoji: '💼', category: 'social', color: '#0077b5', tip: 'B2B thought-leadership gets 4× more views today.' },
+    { key: 'tiktok-day', date: '09-24', name: 'TikTok Day', emoji: '🎵', category: 'social', color: '#ff0050', tip: 'Trending sound + duet challenge campaigns win big.' },
+    { key: 'youtube-day', date: '02-14', name: 'YouTube Day', emoji: '▶️', category: 'social', color: '#ff0000', tip: 'Premiere a behind-the-scenes or best-of video.' },
     // ── AWARENESS DAYS ─────────────────────────────────────────────────────
-    { key: 'intl-womens-day', date: '03-08', name: "International Women's Day",emoji: '♀️',  category: 'awareness', color: '#a855f7', tip: 'Amplify women-led stories and equity initiatives.' },
-    { key: 'earth-day',       date: '04-22', name: 'Earth Day',                emoji: '🌍', category: 'awareness', color: '#22c55e', tip: 'Sustainability story gets 60% higher organic reach.' },
-    { key: 'mental-health',   date: '10-10', name: 'World Mental Health Day',  emoji: '🧠', category: 'awareness', color: '#8b5cf6', tip: 'Authentic, supportive content builds trust & loyalty.' },
-    { key: 'intl-peace',      date: '09-21', name: 'International Day of Peace',emoji: '🕊️', category: 'awareness', color: '#6ee7b7', tip: 'Community-building content shines on this day.' },
-    { key: 'world-kindness',  date: '11-13', name: 'World Kindness Day',       emoji: '💛', category: 'awareness', color: '#fde68a', tip: 'Acts of kindness campaigns see massive share rates.' },
-    { key: 'intl-friendship', date: '07-30', name: "International Friendship Day",emoji:'🤝',category:'awareness',  color: '#34d399', tip: 'Tag-a-friend campaigns drive exponential reach.' },
-    { key: 'world-creativity',date: '04-21', name: 'World Creativity Day',     emoji: '🎨', category: 'awareness', color: '#f472b6', tip: 'Behind-your-process content inspires and converts.' },
-    { key: 'pi-day',          date: '03-14', name: 'Pi Day (Tech)',             emoji: '🔢', category: 'awareness', color: '#60a5fa', tip: 'Math/data-driven brands love this quirky moment.' },
+    { key: 'intl-womens-day', date: '03-08', name: "International Women's Day", emoji: '♀️', category: 'awareness', color: '#a855f7', tip: 'Amplify women-led stories and equity initiatives.' },
+    { key: 'earth-day', date: '04-22', name: 'Earth Day', emoji: '🌍', category: 'awareness', color: '#22c55e', tip: 'Sustainability story gets 60% higher organic reach.' },
+    { key: 'mental-health', date: '10-10', name: 'World Mental Health Day', emoji: '🧠', category: 'awareness', color: '#8b5cf6', tip: 'Authentic, supportive content builds trust & loyalty.' },
+    { key: 'intl-peace', date: '09-21', name: 'International Day of Peace', emoji: '🕊️', category: 'awareness', color: '#6ee7b7', tip: 'Community-building content shines on this day.' },
+    { key: 'world-kindness', date: '11-13', name: 'World Kindness Day', emoji: '💛', category: 'awareness', color: '#fde68a', tip: 'Acts of kindness campaigns see massive share rates.' },
+    { key: 'intl-friendship', date: '07-30', name: "International Friendship Day", emoji: '🤝', category: 'awareness', color: '#34d399', tip: 'Tag-a-friend campaigns drive exponential reach.' },
+    { key: 'world-creativity', date: '04-21', name: 'World Creativity Day', emoji: '🎨', category: 'awareness', color: '#f472b6', tip: 'Behind-your-process content inspires and converts.' },
+    { key: 'pi-day', date: '03-14', name: 'Pi Day (Tech)', emoji: '🔢', category: 'awareness', color: '#60a5fa', tip: 'Math/data-driven brands love this quirky moment.' },
     // ── E-COMMERCE / MARKETING ─────────────────────────────────────────────
-    { key: 'black-friday',    date: '11-28', name: 'Black Friday',             emoji: '🛍️', category: 'ecommerce', color: '#1e293b', tip: 'Start teasing 72 h before — urgency posts convert 5×.' },
-    { key: 'cyber-monday',    date: '12-01', name: 'Cyber Monday',             emoji: '💻', category: 'ecommerce', color: '#3b82f6', tip: 'SaaS & digital products peak — limited-time deals win.' },
-    { key: 'amazon-prime-day',date: '07-15', name: 'Prime Day (Sales Season)', emoji: '📦', category: 'ecommerce', color: '#f59e0b', tip: 'Comparison & deal content goes viral alongside Prime Day.' },
-    { key: 'singles-day',     date: '11-11', name: "Singles' Day / 11.11",     emoji: '💝', category: 'ecommerce', color: '#ec4899', tip: 'Self-gifting narrative sees huge conversion in Nov.' },
-    { key: 'small-biz-sat',   date: '11-29', name: 'Small Business Saturday',  emoji: '🏪', category: 'ecommerce', color: '#f97316', tip: 'Community-built brands shine — amplify your story.' },
-    { key: 'giving-tuesday',  date: '12-02', name: 'Giving Tuesday',           emoji: '🎗️', category: 'ecommerce', color: '#10b981', tip: 'Cause-marketing posts drive emotional brand equity.' },
-    { key: 'back-to-school',  date: '09-01', name: 'Back-to-School Season',    emoji: '📚', category: 'ecommerce', color: '#6366f1', tip: 'Productivity & learning content boosts in Sept.' },
+    { key: 'black-friday', date: '11-28', name: 'Black Friday', emoji: '🛍️', category: 'ecommerce', color: '#1e293b', tip: 'Start teasing 72 h before — urgency posts convert 5×.' },
+    { key: 'cyber-monday', date: '12-01', name: 'Cyber Monday', emoji: '💻', category: 'ecommerce', color: '#3b82f6', tip: 'SaaS & digital products peak — limited-time deals win.' },
+    { key: 'amazon-prime-day', date: '07-15', name: 'Prime Day (Sales Season)', emoji: '📦', category: 'ecommerce', color: '#f59e0b', tip: 'Comparison & deal content goes viral alongside Prime Day.' },
+    { key: 'singles-day', date: '11-11', name: "Singles' Day / 11.11", emoji: '💝', category: 'ecommerce', color: '#ec4899', tip: 'Self-gifting narrative sees huge conversion in Nov.' },
+    { key: 'small-biz-sat', date: '11-29', name: 'Small Business Saturday', emoji: '🏪', category: 'ecommerce', color: '#f97316', tip: 'Community-built brands shine — amplify your story.' },
+    { key: 'giving-tuesday', date: '12-02', name: 'Giving Tuesday', emoji: '🎗️', category: 'ecommerce', color: '#10b981', tip: 'Cause-marketing posts drive emotional brand equity.' },
+    { key: 'back-to-school', date: '09-01', name: 'Back-to-School Season', emoji: '📚', category: 'ecommerce', color: '#6366f1', tip: 'Productivity & learning content boosts in Sept.' },
   ];
 
   /**
@@ -2397,7 +2397,7 @@
    * Handles both MM-DD (recurring) and YYYY-MM-DD (fixed) entries
    */
   function getNotableDatesForMonth(year, month) {
-    const enabledCats = (state.calendar && state.calendar.notableDateCategories) || ['holiday','awareness','social','ecommerce'];
+    const enabledCats = (state.calendar && state.calendar.notableDateCategories) || ['holiday', 'awareness', 'social', 'ecommerce'];
     return NOTABLE_DATES.filter(nd => {
       if (!enabledCats.includes(nd.category)) return false;
       if (nd.date.length === 5) {
@@ -2578,19 +2578,19 @@
   }
 
   function saveCustomEvent() {
-    const title  = ($('#ev-title')  || {}).value?.trim();
-    const date   = ($('#ev-date')   || {}).value;
-    const time   = ($('#ev-time')   || {}).value || '09:00';
-    const cat    = ($('#ev-category')|| {}).value || 'reminder';
-    const color  = ($('#ev-color')  || {}).value || '#6366f1';
-    const notes  = ($('#ev-notes')  || {}).value?.trim() || '';
+    const title = ($('#ev-title') || {}).value?.trim();
+    const date = ($('#ev-date') || {}).value;
+    const time = ($('#ev-time') || {}).value || '09:00';
+    const cat = ($('#ev-category') || {}).value || 'reminder';
+    const color = ($('#ev-color') || {}).value || '#6366f1';
+    const notes = ($('#ev-notes') || {}).value?.trim() || '';
     const notify = ($('#ev-notify') || {}).value || '1-day';
     const repeat = ($('#ev-repeat') || {}).value || 'none';
 
     if (!title) { showToast('Please enter an event title', 'warning'); return; }
-    if (!date)  { showToast('Please choose a date', 'warning'); return; }
+    if (!date) { showToast('Please choose a date', 'warning'); return; }
 
-    const CATEGORY_EMOJIS = { reminder:'⏰', campaign:'📣', launch:'🚀', event:'🎉', deadline:'⚠️', meeting:'📅', promotion:'💰', holiday:'🎊' };
+    const CATEGORY_EMOJIS = { reminder: '⏰', campaign: '📣', launch: '🚀', event: '🎉', deadline: '⚠️', meeting: '📅', promotion: '💰', holiday: '🎊' };
     const ev = {
       id: generateId(),
       title,
@@ -2659,13 +2659,13 @@
 
     // Auto-generate upcoming-event notifications (within 7 days)
     const today = new Date();
-    today.setHours(0,0,0,0);
+    today.setHours(0, 0, 0, 0);
     const in7 = new Date(today.getTime() + 7 * 86400000);
 
     // Check custom events for upcoming reminders
     (state.calendar.customEvents || []).forEach(ev => {
       const evDate = new Date(ev.date);
-      evDate.setHours(0,0,0,0);
+      evDate.setHours(0, 0, 0, 0);
       if (evDate >= today && evDate <= in7 && !ev.dismissed) {
         const alreadyQueued = (state.notifications.items || []).some(n => n.eventId === ev.id);
         if (!alreadyQueued) addEventNotification(ev);
@@ -2675,7 +2675,7 @@
     // Check notable dates for upcoming notifications
     getNotableDatesForMonth(today.getFullYear(), today.getMonth()).forEach(nd => {
       const ndDate = new Date(`${nd.dateKey}T00:00:00`);
-      ndDate.setHours(0,0,0,0);
+      ndDate.setHours(0, 0, 0, 0);
       if (ndDate >= today && ndDate <= in7) {
         const alreadyQueued = (state.notifications.items || []).some(n => n.eventId === nd.key);
         if (!alreadyQueued) {
@@ -2712,7 +2712,7 @@
     }
 
     panel.innerHTML = items.map(n => {
-      const dStr = n.date ? new Date(n.date).toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' }) : '';
+      const dStr = n.date ? new Date(n.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
       const isToday = n.date && new Date(n.date).toDateString() === new Date().toDateString();
       return `
         <div class="notif-card ${n.read ? 'read' : 'unread'} notif-type-${n.type}" data-notif-id="${n.id}">
@@ -2991,8 +2991,8 @@
         }).join('');
 
         const extraCount = dayPosts.length - displayLimit;
-        const extraChip = extraCount > 0 
-          ? `<div class="cal-extra-chip" data-date="${dateKey}" title="View all ${dayPosts.length} posts for this day">+${extraCount} more</div>` 
+        const extraChip = extraCount > 0
+          ? `<div class="cal-extra-chip" data-date="${dateKey}" title="View all ${dayPosts.length} posts for this day">+${extraCount} more</div>`
           : '';
 
         chipsHtml = `
@@ -3083,7 +3083,7 @@
         const evId = chip.getAttribute('data-event-id');
         const ev = (state.calendar.customEvents || []).find(e => e.id === evId);
         if (ev) {
-          const dStr = new Date(ev.date).toLocaleString('en-US', { weekday:'long', month:'long', day:'numeric', year:'numeric', hour:'numeric', minute:'2-digit' });
+          const dStr = new Date(ev.date).toLocaleString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
           showToast(`${ev.emoji} ${ev.title} — ${dStr}${ev.notes ? ' · ' + ev.notes : ''}`, 'info');
         }
       });
@@ -4992,18 +4992,18 @@
     const cleanIdea = (idea || '').trim() || 'Your topic here';
 
     const platformHooks = {
-      tiktok:    { hook: 'Start mid-action — no intro allowed', pacing: 'Cut every 1–2 s, trending sound, on-screen text', cta: 'Comment your answer below 👇 & follow for Part 2' },
+      tiktok: { hook: 'Start mid-action — no intro allowed', pacing: 'Cut every 1–2 s, trending sound, on-screen text', cta: 'Comment your answer below 👇 & follow for Part 2' },
       instagram: { hook: 'Bold visual or text overlay in first 1 s', pacing: 'B-roll montage, caption-first storytelling', cta: 'Save this for later 🔖 and tag someone who needs this' },
-      youtube:   { hook: 'State the payoff in first 5 s', pacing: 'Value-dense, pattern interrupt every 30 s', cta: 'Subscribe + ring the bell so you don\'t miss Part 2' },
-      linkedin:  { hook: 'Controversial statement or bold claim', pacing: 'Talking head, dwell-time pauses, data overlays', cta: 'Drop your take in the comments ↓ — repost if valuable' },
-      twitter:   { hook: 'Hard stat or polarising question on screen', pacing: 'Text-driven, quick cuts, loopable end', cta: 'RT to share the signal 🔁 — reply with your experience' }
+      youtube: { hook: 'State the payoff in first 5 s', pacing: 'Value-dense, pattern interrupt every 30 s', cta: 'Subscribe + ring the bell so you don\'t miss Part 2' },
+      linkedin: { hook: 'Controversial statement or bold claim', pacing: 'Talking head, dwell-time pauses, data overlays', cta: 'Drop your take in the comments ↓ — repost if valuable' },
+      twitter: { hook: 'Hard stat or polarising question on screen', pacing: 'Text-driven, quick cuts, loopable end', cta: 'RT to share the signal 🔁 — reply with your experience' }
     };
 
     const goalModifiers = {
       watch_time: 'Open loop early, deliver core value at 70%, save a "secret" for the final 10%.',
-      comments:   'Ask a direct question mid-video AND at the end. Use "Comment X if you agree."',
-      shares:     'Lead with a universal pain point, end with a shareable stat or graphic slide.',
-      clicks:     'Name your offer/resource in scene 1 and repeat CTA in scene 3 and scene 5.'
+      comments: 'Ask a direct question mid-video AND at the end. Use "Comment X if you agree."',
+      shares: 'Lead with a universal pain point, end with a shareable stat or graphic slide.',
+      clicks: 'Name your offer/resource in scene 1 and repeat CTA in scene 3 and scene 5.'
     };
 
     const pInfo = platformHooks[platform] || platformHooks.tiktok;
@@ -5062,11 +5062,11 @@
     });
 
     // Audio & pacing guidance
-    const bpm       = duration === '15-30s' ? '128–140 BPM' : duration === '30-60s' ? '110–128 BPM' : '100–115 BPM';
-    const cutFreq   = duration === '15-30s' ? 'Cut every 1–2 s' : 'Cut every 2–4 s';
-    const sfx       = platform === 'tiktok' || platform === 'instagram'
-                      ? 'Use trending audio from platform library for discoverability boost.'
-                      : 'Use royalty-free background track; spoken dialogue must be clear at 0 dB.';
+    const bpm = duration === '15-30s' ? '128–140 BPM' : duration === '30-60s' ? '110–128 BPM' : '100–115 BPM';
+    const cutFreq = duration === '15-30s' ? 'Cut every 1–2 s' : 'Cut every 2–4 s';
+    const sfx = platform === 'tiktok' || platform === 'instagram'
+      ? 'Use trending audio from platform library for discoverability boost.'
+      : 'Use royalty-free background track; spoken dialogue must be clear at 0 dB.';
 
     return {
       idea: cleanIdea,
@@ -5126,7 +5126,7 @@
    */
   function renderScriptStudio() {
     const scenesList = $('#script-scenes-list');
-    const audioBox   = $('#script-audio-guidance') || $('[data-script-audio]');
+    const audioBox = $('#script-audio-guidance') || $('[data-script-audio]');
 
     // Wire up Generate button
     const btnGenerate = $('#btn-generate-video-script');
@@ -5137,7 +5137,7 @@
         const activeChip = $('.platform-chip-btn[data-script-platform].active');
         const platform = activeChip ? activeChip.getAttribute('data-script-platform') : (($('#script-platform-select') || { value: 'tiktok' }).value);
         const duration = ($('#script-target-duration') || $('#script-duration-select') || { value: '30-60s' }).value;
-        const goal     = ($('#script-algo-goal') || $('#script-goal-select') || { value: 'watch_time' }).value;
+        const goal = ($('#script-algo-goal') || $('#script-goal-select') || { value: 'watch_time' }).value;
 
         if (!idea.trim()) {
           showToast('Please enter a content idea first.', 'warning');
@@ -5269,11 +5269,11 @@
    */
   function generateAlgorithmicCaptions(topic, tone) {
     const cleanTopic = (topic || '').trim() || 'your brand story';
-    const toneAdj    = { inspiring: 'motivational', educational: 'informative', bold: 'provocative', conversational: 'relatable' }[tone] || 'engaging';
+    const toneAdj = { inspiring: 'motivational', educational: 'informative', bold: 'provocative', conversational: 'relatable' }[tone] || 'engaging';
 
     // Derive benchmark data from state.posts
     const published = state.posts.filter(p => p.status === 'published');
-    const topPost   = published.reduce((best, p) => {
+    const topPost = published.reduce((best, p) => {
       const eng = (p.engagement || {}).likes + (p.engagement || {}).comments + (p.engagement || {}).shares;
       return eng > ((best.engagement || {}).likes + (best.engagement || {}).comments + (best.engagement || {}).shares) ? p : best;
     }, published[0] || { engagement: { likes: 0, comments: 0, shares: 0 } });
@@ -5388,7 +5388,7 @@
   function renderAlgorithmicCaptions() {
     // Wire benchmark banner
     const published = state.posts.filter(p => p.status === 'published');
-    const bannerEl  = $('#benchmark-caption-summary');
+    const bannerEl = $('#benchmark-caption-summary');
     if (bannerEl) {
       bannerEl.textContent = `Based on ${published.length} published posts across your connected accounts.`;
     }
@@ -5411,7 +5411,7 @@
       btnGen._spWired = true;
       btnGen.addEventListener('click', () => {
         const topic = ($('#caption-input-topic') || $('#caption-topic-input') || { value: '' }).value;
-        const tone  = ($('#caption-input-tone') || $('#caption-tone-select') || { value: 'inspiring' }).value;
+        const tone = ($('#caption-input-tone') || $('#caption-tone-select') || { value: 'inspiring' }).value;
 
         if (!topic.trim()) {
           showToast('Please enter a topic or idea first.', 'warning');
@@ -5432,7 +5432,7 @@
     // Pre-populate with high-engagement initial captions if none yet generated
     if (!state.captionsStudio || !state.captionsStudio.lastResult) {
       const defaultTopic = ($('#caption-input-topic') || $('#caption-topic-input') || { value: 'Scaling multi-channel social media without burning out' }).value || 'Scaling multi-channel social media without burning out';
-      const defaultTone  = ($('#caption-input-tone') || $('#caption-tone-select') || { value: 'authoritative' }).value || 'authoritative';
+      const defaultTone = ($('#caption-input-tone') || $('#caption-tone-select') || { value: 'authoritative' }).value || 'authoritative';
       const defaultResult = generateAlgorithmicCaptions(defaultTopic, defaultTone);
       state.captionsStudio = { lastResult: defaultResult };
     }
@@ -5455,8 +5455,8 @@
       return;
     }
 
-    const pConfig   = PLATFORMS[platformKey] || { name: platformKey, color: '#3b82f6', bgLight: 'rgba(59,130,246,0.1)' };
-    const captions  = (result.captionsByPlatform || {})[platformKey] || [];
+    const pConfig = PLATFORMS[platformKey] || { name: platformKey, color: '#3b82f6', bgLight: 'rgba(59,130,246,0.1)' };
+    const captions = (result.captionsByPlatform || {})[platformKey] || [];
 
     if (!captions.length) {
       container.innerHTML = '<p class="caption-empty-state">No captions available for this platform.</p>';
@@ -5486,7 +5486,7 @@
     $$('.btn-copy-caption', container).forEach(btn => {
       btn.addEventListener('click', () => {
         const idx = parseInt(btn.getAttribute('data-cap-index'), 10);
-        const pk  = btn.getAttribute('data-cap-platform');
+        const pk = btn.getAttribute('data-cap-platform');
         const cap = (result.captionsByPlatform[pk] || [])[idx];
         if (!cap) return;
         const fullText = cap.text + (cap.hashtags ? '\n\n' + cap.hashtags.join(' ') : '');
@@ -5497,7 +5497,7 @@
     $$('.btn-load-caption', container).forEach(btn => {
       btn.addEventListener('click', () => {
         const idx = parseInt(btn.getAttribute('data-cap-index'), 10);
-        const pk  = btn.getAttribute('data-cap-platform');
+        const pk = btn.getAttribute('data-cap-platform');
         const cap = (result.captionsByPlatform[pk] || [])[idx];
         if (!cap) return;
         navigateTo('composer');
@@ -6399,11 +6399,11 @@
           hashtags: [sourceTag, '#AutoPost'],
           engagement: isPublish
             ? {
-                likes: Math.round(pConfig.baseEngagement.likes * 0.4),
-                comments: Math.round(pConfig.baseEngagement.comments * 0.3),
-                shares: Math.round(pConfig.baseEngagement.shares * 0.35),
-                reach: Math.round(pConfig.baseEngagement.reach * 0.45)
-              }
+              likes: Math.round(pConfig.baseEngagement.likes * 0.4),
+              comments: Math.round(pConfig.baseEngagement.comments * 0.3),
+              shares: Math.round(pConfig.baseEngagement.shares * 0.35),
+              reach: Math.round(pConfig.baseEngagement.reach * 0.45)
+            }
             : { likes: 0, comments: 0, shares: 0, reach: 0 }
         });
       });
@@ -6466,12 +6466,12 @@
                    src="${escapeHtml(imgSrc)}"
                    alt="${escapeHtml(item.title)}"
                    loading="lazy"
-                   onerror="this.onerror=null;this.src='${fallbackImg}';">
+                   data-fallback-src="${escapeHtml(fallbackImg)}">
             </div>
             <div class="rss-item-body">
               <div class="rss-item-title-row">
                 <h4 class="rss-item-title">
-                  <a href="${escapeHtml(item.link || '#')}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title)}</a>
+                  <a href="${escapeHtml(/^https?:\/\//i.test(String(item.link || '')) ? item.link : '#')}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title)}</a>
                 </h4>
                 ${item.autoPosted ? '<span class="rss-autoposted-badge" title="Auto-posted with image & snippet"><i data-lucide="check-circle-2"></i> Auto-Posted</span>' : ''}
               </div>
@@ -6528,6 +6528,20 @@
     }).join('');
 
     container.innerHTML = feedsHtml;
+
+    // Broken feed thumbnails fall back to a generated cover. (Listener instead of an inline
+    // onerror= attribute, which the Content-Security-Policy blocks. Error events don't bubble,
+    // so listen in the capture phase; attach once per container.)
+    if (!container.dataset.fallbackBound) {
+      container.dataset.fallbackBound = '1';
+      container.addEventListener('error', (e) => {
+        const img = e.target;
+        if (!(img instanceof HTMLImageElement) || !img.dataset.fallbackSrc) return;
+        const fallback = img.dataset.fallbackSrc;
+        delete img.dataset.fallbackSrc; // only once, so a broken fallback can't loop
+        img.src = fallback;
+      }, true);
+    }
 
     // Attach "Share to Composer" click listeners
     $$('.rss-share-btn', container).forEach(btn => {
@@ -6675,9 +6689,11 @@
             name = data.feed.title;
           }
           fetchedItems = data.items.slice(0, 5).map(it => {
-            const tempDiv = document.createElement('div');
-            tempDiv.innerHTML = it.description || it.content || '';
-            const cleanSnippet = (tempDiv.textContent || tempDiv.innerText || '').trim();
+            // Feed HTML is untrusted third-party content. Parse it in an inert document
+            // (DOMParser never runs scripts or loads images/handlers), unlike innerHTML on an
+            // element of this page, where e.g. <img src=x onerror=...> would execute.
+            const parsedDoc = new DOMParser().parseFromString(String(it.description || it.content || ''), 'text/html');
+            const cleanSnippet = (parsedDoc.body ? parsedDoc.body.textContent || '' : '').replace(/\s+/g, ' ').trim();
             const imgMatch = (it.description || it.content || '').match(/<img[^>]+src=["']([^"']+)["']/i);
             const extractedImg = it.thumbnail || (it.enclosure && it.enclosure.link) || (imgMatch ? imgMatch[1] : '') || createRssFallbackImage(it.title || 'Article', name);
             return {
@@ -6895,9 +6911,9 @@
                 <span class="status-indicator-dot ${isConnected ? 'status-dot-active' : 'status-dot-inactive'}" title="${isConnected ? 'Connected' : 'Disconnected'}"></span>
               </div>
               <div class="platform-connect-subtitle">
-                ${isConnected 
-                  ? `<span class="connected-handle">${escapeHtml(acc.handle)}</span> <span class="sync-depth-badge">• Synced ${acc.syncDepthDays || 730}d</span>`
-                  : '<span class="disconnected-label">Not connected</span>'}
+                ${isConnected
+          ? `<span class="connected-handle">${escapeHtml(acc.handle)}</span> <span class="sync-depth-badge">• Synced ${acc.syncDepthDays || 730}d</span>`
+          : '<span class="disconnected-label">Not connected</span>'}
               </div>
             </div>
           </div>
@@ -7014,7 +7030,7 @@
     if (actionsRow) actionsRow.classList.add('hidden');
     if (progressEl) progressEl.classList.remove('hidden');
 
-    const authTypeDesc = (enteredUsername || enteredPassword) 
+    const authTypeDesc = (enteredUsername || enteredPassword)
       ? 'Verifying account credentials & 256-bit SSL token...'
       : `Authorizing OAuth 2.0 handshake with ${pConfig.name}...`;
 
@@ -7165,7 +7181,7 @@
     const now = new Date();
     const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
 
-    const currentPeriodData = state.dailyData.filter(d => 
+    const currentPeriodData = state.dailyData.filter(d =>
       connected.some(a => a.platform === d.platform) && d.date >= thirtyDaysAgo && d.date <= now
     );
 
@@ -7179,7 +7195,7 @@
     let footerTargetView = 'analytics';
 
     if (kpiId === 'scheduled') {
-      const scheduledPosts = state.posts.filter(p => 
+      const scheduledPosts = state.posts.filter(p =>
         connected.some(a => a.platform === p.platform) && p.status === 'scheduled'
       );
       modalTitle = 'Scheduled Posts Queue';
@@ -7240,7 +7256,7 @@
       }
 
     } else if (kpiId === 'published') {
-      const publishedRecent = state.posts.filter(p => 
+      const publishedRecent = state.posts.filter(p =>
         connected.some(a => a.platform === p.platform) && p.status === 'published' && p.date >= thirtyDaysAgo && p.date <= now
       );
       modalTitle = 'Published Posts (Last 30 Days)';
@@ -7492,16 +7508,16 @@
      ========================================================================== */
 
   const LISTENING_TOPICS_CATALOG = [
-    { id: 'politics',      label: 'Politics',           emoji: '🏛️', color: '#ef4444' },
-    { id: 'technology',    label: 'Technology',         emoji: '💻', color: '#3b82f6' },
-    { id: 'entertainment', label: 'Entertainment',      emoji: '🎬', color: '#ec4899' },
-    { id: 'education',     label: 'Education',          emoji: '🎓', color: '#10b981' },
-    { id: 'people',        label: 'People & Culture',   emoji: '🧑‍🤝‍🧑', color: '#f59e0b' },
-    { id: 'business',      label: 'Business & Finance', emoji: '💼', color: '#6366f1' },
-    { id: 'ai',            label: 'AI & Startups',      emoji: '🤖', color: '#8b5cf6' },
-    { id: 'sports',        label: 'Sports',             emoji: '⚽', color: '#22c55e' },
-    { id: 'health',        label: 'Health & Science',   emoji: '🧬', color: '#14b8a6' },
-    { id: 'lifestyle',     label: 'Lifestyle & Fashion',emoji: '✨', color: '#f97316' }
+    { id: 'politics', label: 'Politics', emoji: '🏛️', color: '#ef4444' },
+    { id: 'technology', label: 'Technology', emoji: '💻', color: '#3b82f6' },
+    { id: 'entertainment', label: 'Entertainment', emoji: '🎬', color: '#ec4899' },
+    { id: 'education', label: 'Education', emoji: '🎓', color: '#10b981' },
+    { id: 'people', label: 'People & Culture', emoji: '🧑‍🤝‍🧑', color: '#f59e0b' },
+    { id: 'business', label: 'Business & Finance', emoji: '💼', color: '#6366f1' },
+    { id: 'ai', label: 'AI & Startups', emoji: '🤖', color: '#8b5cf6' },
+    { id: 'sports', label: 'Sports', emoji: '⚽', color: '#22c55e' },
+    { id: 'health', label: 'Health & Science', emoji: '🧬', color: '#14b8a6' },
+    { id: 'lifestyle', label: 'Lifestyle & Fashion', emoji: '✨', color: '#f97316' }
   ];
 
   const DEFAULT_BUZZ_TRENDS = [
@@ -8070,37 +8086,37 @@
 
   const AD_PLATFORMS_CATALOG = [
     // Facebook
-    { id: 'meta_ads_fb',      platform: 'facebook',  name: 'Meta Ads Manager (FB)',     badge: 'Core Network',  desc: 'Full-funnel Facebook Feed, Marketplace & Audience Network campaigns', defaultAccount: 'act_884120931' },
-    { id: 'fb_boost',         platform: 'facebook',  name: 'Facebook Boosted Posts',    badge: 'Quick Boost',   desc: 'Promote top-performing organic posts directly from your Page',        defaultAccount: 'boost_442910' },
-    { id: 'meta_capi_fb',     platform: 'facebook',  name: 'Meta Pixel & CAPI',         badge: 'Attribution',   desc: 'Server-side conversion tracking and lookalike retargeting',           defaultAccount: 'px_991827364' },
+    { id: 'meta_ads_fb', platform: 'facebook', name: 'Meta Ads Manager (FB)', badge: 'Core Network', desc: 'Full-funnel Facebook Feed, Marketplace & Audience Network campaigns', defaultAccount: 'act_884120931' },
+    { id: 'fb_boost', platform: 'facebook', name: 'Facebook Boosted Posts', badge: 'Quick Boost', desc: 'Promote top-performing organic posts directly from your Page', defaultAccount: 'boost_442910' },
+    { id: 'meta_capi_fb', platform: 'facebook', name: 'Meta Pixel & CAPI', badge: 'Attribution', desc: 'Server-side conversion tracking and lookalike retargeting', defaultAccount: 'px_991827364' },
     // Instagram
-    { id: 'meta_ads_ig',      platform: 'instagram', name: 'Meta Ads Manager (IG)',     badge: 'Core Network',  desc: 'Instagram Feed, Stories & Explore sponsored placements',              defaultAccount: 'ig_act_551209' },
-    { id: 'ig_reels_ads',     platform: 'instagram', name: 'Instagram Reels Ads',       badge: 'Short Video',   desc: 'Full-screen vertical 9:16 video ads between organic Reels',           defaultAccount: 'ig_reels_7712' },
-    { id: 'ig_shop_ads',      platform: 'instagram', name: 'IG Shopping & Catalog Ads', badge: 'Commerce',      desc: 'Product-tagged carousel ads synced to your commerce catalog',         defaultAccount: 'ig_shop_3301' },
+    { id: 'meta_ads_ig', platform: 'instagram', name: 'Meta Ads Manager (IG)', badge: 'Core Network', desc: 'Instagram Feed, Stories & Explore sponsored placements', defaultAccount: 'ig_act_551209' },
+    { id: 'ig_reels_ads', platform: 'instagram', name: 'Instagram Reels Ads', badge: 'Short Video', desc: 'Full-screen vertical 9:16 video ads between organic Reels', defaultAccount: 'ig_reels_7712' },
+    { id: 'ig_shop_ads', platform: 'instagram', name: 'IG Shopping & Catalog Ads', badge: 'Commerce', desc: 'Product-tagged carousel ads synced to your commerce catalog', defaultAccount: 'ig_shop_3301' },
     // Twitter / X
-    { id: 'x_ads_manager',    platform: 'twitter',   name: 'X Ads Manager',             badge: 'Core Network',  desc: 'Promoted Posts, Follower Campaigns & Website Cards on X',             defaultAccount: 'x_ad_109283' },
-    { id: 'x_amplify',        platform: 'twitter',   name: 'X Amplify Pre-Roll',        badge: 'Video',         desc: 'In-stream video sponsorships paired with premium publishers',          defaultAccount: 'x_amp_66201' },
+    { id: 'x_ads_manager', platform: 'twitter', name: 'X Ads Manager', badge: 'Core Network', desc: 'Promoted Posts, Follower Campaigns & Website Cards on X', defaultAccount: 'x_ad_109283' },
+    { id: 'x_amplify', platform: 'twitter', name: 'X Amplify Pre-Roll', badge: 'Video', desc: 'In-stream video sponsorships paired with premium publishers', defaultAccount: 'x_amp_66201' },
     // LinkedIn
-    { id: 'li_campaign_mgr',  platform: 'linkedin',  name: 'LinkedIn Campaign Manager', badge: 'Core Network',  desc: 'Sponsored Content, Message Ads & B2B account-based targeting',        defaultAccount: 'li_50928174' },
-    { id: 'li_lead_gen',      platform: 'linkedin',  name: 'LinkedIn Lead Gen Forms',   badge: 'Lead Capture',  desc: 'One-click pre-filled B2B lead capture forms inside feed ads',         defaultAccount: 'li_lgf_88310' },
+    { id: 'li_campaign_mgr', platform: 'linkedin', name: 'LinkedIn Campaign Manager', badge: 'Core Network', desc: 'Sponsored Content, Message Ads & B2B account-based targeting', defaultAccount: 'li_50928174' },
+    { id: 'li_lead_gen', platform: 'linkedin', name: 'LinkedIn Lead Gen Forms', badge: 'Lead Capture', desc: 'One-click pre-filled B2B lead capture forms inside feed ads', defaultAccount: 'li_lgf_88310' },
     // TikTok
-    { id: 'tt_ads_manager',   platform: 'tiktok',    name: 'TikTok Ads Manager',        badge: 'Core Network',  desc: 'In-Feed Video Ads, TopView & Conversion Pixel optimization',          defaultAccount: 'tt_719283746' },
-    { id: 'tt_spark_ads',     platform: 'tiktok',    name: 'TikTok Spark Ads',          badge: 'Creator Boost', desc: 'Boost organic TikToks & creator posts while keeping native likes',    defaultAccount: 'tt_spark_5519' }
+    { id: 'tt_ads_manager', platform: 'tiktok', name: 'TikTok Ads Manager', badge: 'Core Network', desc: 'In-Feed Video Ads, TopView & Conversion Pixel optimization', defaultAccount: 'tt_719283746' },
+    { id: 'tt_spark_ads', platform: 'tiktok', name: 'TikTok Spark Ads', badge: 'Creator Boost', desc: 'Boost organic TikToks & creator posts while keeping native likes', defaultAccount: 'tt_spark_5519' }
   ];
 
   const DEFAULT_AD_CONNECTIONS = {
-    meta_ads_fb:     { connected: true,  accountId: 'act_884120931', pixelId: 'PX-44901', spendCap: 5000 },
-    fb_boost:        { connected: false, accountId: '',              pixelId: '',         spendCap: 1500 },
-    meta_capi_fb:    { connected: false, accountId: '',              pixelId: '',         spendCap: 2000 },
-    meta_ads_ig:     { connected: true,  accountId: 'ig_act_551209', pixelId: 'PX-44901', spendCap: 4500 },
-    ig_reels_ads:    { connected: true,  accountId: 'ig_reels_7712', pixelId: 'PX-88120', spendCap: 3000 },
-    ig_shop_ads:     { connected: false, accountId: '',              pixelId: '',         spendCap: 2500 },
-    x_ads_manager:   { connected: true,  accountId: 'x_ad_109283',   pixelId: 'TW-10293', spendCap: 2500 },
-    x_amplify:       { connected: false, accountId: '',              pixelId: '',         spendCap: 2000 },
-    li_campaign_mgr: { connected: true,  accountId: 'li_50928174',   pixelId: 'LI-99201', spendCap: 6000 },
-    li_lead_gen:     { connected: false, accountId: '',              pixelId: '',         spendCap: 3500 },
-    tt_ads_manager:  { connected: true,  accountId: 'tt_719283746',  pixelId: 'TT-77412', spendCap: 4000 },
-    tt_spark_ads:    { connected: true,  accountId: 'tt_spark_5519', pixelId: 'TT-77412', spendCap: 2500 }
+    meta_ads_fb: { connected: true, accountId: 'act_884120931', pixelId: 'PX-44901', spendCap: 5000 },
+    fb_boost: { connected: false, accountId: '', pixelId: '', spendCap: 1500 },
+    meta_capi_fb: { connected: false, accountId: '', pixelId: '', spendCap: 2000 },
+    meta_ads_ig: { connected: true, accountId: 'ig_act_551209', pixelId: 'PX-44901', spendCap: 4500 },
+    ig_reels_ads: { connected: true, accountId: 'ig_reels_7712', pixelId: 'PX-88120', spendCap: 3000 },
+    ig_shop_ads: { connected: false, accountId: '', pixelId: '', spendCap: 2500 },
+    x_ads_manager: { connected: true, accountId: 'x_ad_109283', pixelId: 'TW-10293', spendCap: 2500 },
+    x_amplify: { connected: false, accountId: '', pixelId: '', spendCap: 2000 },
+    li_campaign_mgr: { connected: true, accountId: 'li_50928174', pixelId: 'LI-99201', spendCap: 6000 },
+    li_lead_gen: { connected: false, accountId: '', pixelId: '', spendCap: 3500 },
+    tt_ads_manager: { connected: true, accountId: 'tt_719283746', pixelId: 'TT-77412', spendCap: 4000 },
+    tt_spark_ads: { connected: true, accountId: 'tt_spark_5519', pixelId: 'TT-77412', spendCap: 2500 }
   };
 
   const DEFAULT_AD_CAMPAIGNS = [
@@ -8396,8 +8412,8 @@
         </div>
         <div class="modal-footer" id="ad-conn-modal-footer" style="justify-content: space-between;">
           ${conn.connected
-            ? `<button type="button" id="btn-disconnect-ad-plat" class="btn-secondary" style="color:var(--danger);border-color:rgba(239,68,68,0.35);">Disconnect</button>`
-            : `<span></span>`}
+        ? `<button type="button" id="btn-disconnect-ad-plat" class="btn-secondary" style="color:var(--danger);border-color:rgba(239,68,68,0.35);">Disconnect</button>`
+        : `<span></span>`}
           <div style="display:flex;gap:8px;">
             <button type="button" id="btn-cancel-ad-conn" class="btn-secondary">Cancel</button>
             <button type="button" id="btn-save-ad-conn" class="btn-primary">
@@ -8432,13 +8448,13 @@
 
     // Social OAuth Redirect Flow (Google, Microsoft, Native Platform Business SSO)
     const OAUTH_ENDPOINTS = {
-      google:    'https://accounts.google.com/o/oauth2/v2/auth?scope=adwords+userinfo.email',
+      google: 'https://accounts.google.com/o/oauth2/v2/auth?scope=adwords+userinfo.email',
       microsoft: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize?scope=ads.manage',
-      facebook:  'https://www.facebook.com/v19.0/dialog/oauth?scope=ads_management,ads_read',
+      facebook: 'https://www.facebook.com/v19.0/dialog/oauth?scope=ads_management,ads_read',
       instagram: 'https://www.facebook.com/v19.0/dialog/oauth?scope=instagram_basic,ads_management',
-      twitter:   'https://twitter.com/i/oauth2/authorize?scope=tweet.read+ads.manage',
-      linkedin:  'https://www.linkedin.com/oauth/v2/authorization?scope=rw_ads,r_ads_reporting',
-      tiktok:    'https://business-api.tiktok.com/portal/auth?scope=ad.manage,report.read'
+      twitter: 'https://twitter.com/i/oauth2/authorize?scope=tweet.read+ads.manage',
+      linkedin: 'https://www.linkedin.com/oauth/v2/authorization?scope=rw_ads,r_ads_reporting',
+      tiktok: 'https://business-api.tiktok.com/portal/auth?scope=ad.manage,report.read'
     };
 
     const startAdOAuthRedirect = (providerKey, providerName) => {
@@ -8864,7 +8880,7 @@
         maintainAspectRatio: false,
         interaction: { mode: 'index', intersect: false },
         scales: {
-          y:  { type: 'linear', position: 'left', beginAtZero: true, title: { display: true, text: 'Spend ($)' } },
+          y: { type: 'linear', position: 'left', beginAtZero: true, title: { display: true, text: 'Spend ($)' } },
           y1: { type: 'linear', position: 'right', beginAtZero: true, grid: { drawOnChartArea: false }, title: { display: true, text: 'Conversions' } }
         }
       }
@@ -9794,15 +9810,15 @@
           <thead><tr><th>Channel</th><th>Tracked Leads</th><th>Pipeline Value</th><th>Status</th></tr></thead>
           <tbody>
             ${['linkedin', 'twitter', 'instagram', 'facebook', 'tiktok'].map(p => {
-              const pLeads = leads.filter(l => l.platform === p);
-              const pVal = pLeads.reduce((s, l) => s + (Number(l.value) || 0), 0);
-              return `<tr>
+      const pLeads = leads.filter(l => l.platform === p);
+      const pVal = pLeads.reduce((s, l) => s + (Number(l.value) || 0), 0);
+      return `<tr>
                 <td>${escapeHtml((PLATFORMS[p] || {}).name || p)}</td>
                 <td>${pLeads.length}</td>
                 <td style="color:#10b981;font-weight:600;">$${pVal.toLocaleString()}</td>
                 <td>Active</td>
               </tr>`;
-            }).join('')}
+    }).join('')}
           </tbody>
         </table>
       </div>
@@ -10022,8 +10038,8 @@
       container.innerHTML = items.map(item => `
         <div class="media-preview-item" title="${escapeHtml(item.name)}">
           ${item.type === 'video'
-            ? `<video src="${item.dataUrl}" class="media-preview-thumb" muted playsinline></video>`
-            : `<img src="${item.dataUrl}" alt="${escapeHtml(item.name)}" class="media-preview-thumb">`}
+          ? `<video src="${item.dataUrl}" class="media-preview-thumb" muted playsinline></video>`
+          : `<img src="${item.dataUrl}" alt="${escapeHtml(item.name)}" class="media-preview-thumb">`}
           <button type="button" class="media-remove-btn" data-media-id="${item.id}" aria-label="Remove ${escapeHtml(item.name)}">
             <i data-lucide="x" style="width:13px;height:13px;"></i>
           </button>
@@ -10509,7 +10525,7 @@
       btnCopySpUrl.addEventListener('click', () => {
         const slug = (startPageData.handle || 'brand').replace(/^@/, '').toLowerCase().replace(/[^a-z0-9_-]/g, '');
         const publicUrl = `${window.location.origin}/?startpage=${encodeURIComponent(slug)}`;
-        if (navigator.clipboard) navigator.clipboard.writeText(publicUrl).catch(() => {});
+        if (navigator.clipboard) navigator.clipboard.writeText(publicUrl).catch(() => { });
         showToast(`Copied Start Page link: ${publicUrl}`, 'success');
       });
     }
@@ -11822,19 +11838,19 @@
         body.innerHTML = `
           <div style="display:flex;flex-direction:column;gap:10px;">
             ${tiers.map(t => {
-              const tierPrice = auth.formatTierPrice ? auth.formatTierPrice(t, 'monthly', geoCurr) : `$${t.monthlyPrice}`;
-              return `
+          const tierPrice = auth.formatTierPrice ? auth.formatTierPrice(t, 'monthly', geoCurr) : `$${t.monthlyPrice}`;
+          return `
               <div class="card" style="padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid ${sess.plan === t.id ? 'var(--accent-blue)' : 'var(--border-color)'};">
                 <div>
                   <strong>${escapeHtml(t.name)}</strong>
                   <div style="font-size:0.78rem;color:var(--text-muted);">${tierPrice}/mo (${geoCurr})</div>
                 </div>
                 ${sess.plan === t.id
-                  ? '<span class="user-plan-badge">Current</span>'
-                  : `<button type="button" class="btn-primary btn-xs btn-choose-upgrade" data-tier="${t.id}">Switch to ${escapeHtml(t.name)}</button>`}
+              ? '<span class="user-plan-badge">Current</span>'
+              : `<button type="button" class="btn-primary btn-xs btn-choose-upgrade" data-tier="${t.id}">Switch to ${escapeHtml(t.name)}</button>`}
               </div>
             `;
-            }).join('')}
+        }).join('')}
           </div>
         `;
         $$('.btn-choose-upgrade', body).forEach(b => {
@@ -11842,9 +11858,9 @@
             const res = auth.upgradeCustomerPlan(b.getAttribute('data-tier'));
             if (res.ok) {
               if (window.SocialPulseAuth && window.SocialPulseAuth.detectGeoCurrency) {
-      window.SocialPulseAuth.detectGeoCurrency().then(() => renderSidebarUserCard());
-    }
-    renderSidebarUserCard();
+                window.SocialPulseAuth.detectGeoCurrency().then(() => renderSidebarUserCard());
+              }
+              renderSidebarUserCard();
               modal.setAttribute('hidden', '');
               modal.style.display = 'none';
               showToast(`Upgraded to ${auth.getTierInfo(res.session.plan).name} (${res.formattedAmount}/mo)! Receipt ${res.invoiceId} logged.`, 'success');
@@ -11873,9 +11889,9 @@
         $('#btn-app-demo-login', body).addEventListener('click', () => {
           auth.loginCustomer({ email: 'elena@cloudscale.io', provider: 'demo' });
           if (window.SocialPulseAuth && window.SocialPulseAuth.detectGeoCurrency) {
-      window.SocialPulseAuth.detectGeoCurrency().then(() => renderSidebarUserCard());
-    }
-    renderSidebarUserCard();
+            window.SocialPulseAuth.detectGeoCurrency().then(() => renderSidebarUserCard());
+          }
+          renderSidebarUserCard();
           modal.setAttribute('hidden', '');
           modal.style.display = 'none';
           showToast('Signed in as Elena Vance (Platinum)', 'success');
@@ -11894,9 +11910,9 @@
             return;
           }
           if (window.SocialPulseAuth && window.SocialPulseAuth.detectGeoCurrency) {
-      window.SocialPulseAuth.detectGeoCurrency().then(() => renderSidebarUserCard());
-    }
-    renderSidebarUserCard();
+            window.SocialPulseAuth.detectGeoCurrency().then(() => renderSidebarUserCard());
+          }
+          renderSidebarUserCard();
           modal.setAttribute('hidden', '');
           modal.style.display = 'none';
           showToast(`Welcome back, ${res.session.name}!`, 'success');
