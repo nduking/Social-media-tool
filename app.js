@@ -2190,6 +2190,8 @@
     if (!container) return;
 
     const drafts = state.posts.filter(p => p.status === 'draft').sort((a, b) => b.date - a.date);
+    const draftBadge = $('#draft-count');
+    if (draftBadge) draftBadge.textContent = drafts.length;
 
     if (!drafts.length) {
       container.innerHTML = `
@@ -2235,6 +2237,8 @@
     if (!container) return;
 
     const scheduled = state.posts.filter(p => p.status === 'scheduled').sort((a, b) => a.date - b.date);
+    const scheduledBadge = $('#scheduled-count');
+    if (scheduledBadge) scheduledBadge.textContent = scheduled.length;
 
     if (!scheduled.length) {
       container.innerHTML = `
@@ -4113,32 +4117,59 @@
       }
     }
 
-    // Incorporate empirical historical post metrics
+    // Incorporate historical post performance.
+    // The audience priors above are on a 0–~1.5 scale while raw metrics (reach/100, weighted
+    // shares, engagement %) are on arbitrary, much larger scales. Adding them directly let a single
+    // post at an odd hour (e.g. 1 AM) outweigh every prior. Instead, each slot's history becomes a
+    // *relative performance multiplier* vs. this platform's average post, shrunk toward 1 until the
+    // slot has enough (recency-weighted) evidence.
+    const metricFor = (post) => {
+      const e = post.engagement || {};
+      if (goal === 'reach') return e.reach || 0;
+      if (goal === 'clicks') return ((e.shares || 0) * 2.5) + ((e.comments || 0) * 1.5);
+      const totalEng = (e.likes || 0) + ((e.comments || 0) * 2) + ((e.shares || 0) * 3);
+      return (totalEng / (e.reach || 1000)) * 100;
+    };
+    const histSum = Array.from({ length: 7 }, () => Array(24).fill(0));
+    const histWeight = Array.from({ length: 7 }, () => Array(24).fill(0));
+    let overallSum = 0;
+    let overallWeight = 0;
+
     posts.forEach(post => {
       const pDate = new Date(post.date);
+      if (isNaN(pDate.getTime())) return;
       const rawDay = pDate.getDay();
       const dayIndex = rawDay === 0 ? 6 : rawDay - 1; // 0=Mon ... 6=Sun
       const hourIndex = pDate.getHours();
 
       const ageInDays = Math.max(0, (now - pDate) / (1000 * 60 * 60 * 24));
       const recencyWeight = Math.exp(-decayLambda * ageInDays);
+      const metricVal = metricFor(post);
+      if (!Number.isFinite(metricVal)) return;
 
-      let metricVal = 0;
-      if (goal === 'reach') {
-        metricVal = (post.engagement.reach || 500) / 100;
-      } else if (goal === 'clicks') {
-        metricVal = ((post.engagement.shares * 2.5) + (post.engagement.comments * 1.5)) || 10;
-      } else {
-        const totalEng = (post.engagement.likes || 0) + ((post.engagement.comments || 0) * 2) + ((post.engagement.shares || 0) * 3);
-        const reach = post.engagement.reach || 1000;
-        metricVal = (totalEng / reach) * 100;
-      }
-
-      scoreMatrix[dayIndex][hourIndex] += metricVal * recencyWeight;
-      weightMatrix[dayIndex][hourIndex] += recencyWeight;
+      histSum[dayIndex][hourIndex] += metricVal * recencyWeight;
+      histWeight[dayIndex][hourIndex] += recencyWeight;
+      overallSum += metricVal * recencyWeight;
+      overallWeight += recencyWeight;
     });
 
-    // Compute weighted averages and find min/max
+    const overallMean = overallWeight > 0 ? overallSum / overallWeight : 0;
+    const SHRINK_K = 4;         // ~4 recent posts in a slot = half the influence of the data
+    const MAX_LIFT = 2.0;       // a slot can at most double (or halve) its prior
+    const MIN_LIFT = 0.5;
+
+    for (let day = 0; day < 7; day++) {
+      for (let hr = 0; hr < 24; hr++) {
+        const w = histWeight[day][hr];
+        if (w > 0 && overallMean > 0) {
+          const relative = clamp((histSum[day][hr] / w) / overallMean, MIN_LIFT, MAX_LIFT);
+          const confidence = w / (w + SHRINK_K);
+          scoreMatrix[day][hr] *= 1 + confidence * (relative - 1);
+        }
+      }
+    }
+
+    // Find min/max for normalization
     let minScore = Infinity;
     let maxScore = -Infinity;
     const normalizedMatrix = Array.from({ length: 7 }, () => Array(24).fill(0));
@@ -4222,6 +4253,8 @@
     if (isSchedule) {
       const dateInput = $(isModal ? '#modal-schedule-date' : '#schedule-date');
       const timeInput = $(isModal ? '#modal-schedule-time' : '#schedule-time');
+      // Stop the date picker offering past days (the save handler also rejects past times).
+      if (dateInput) dateInput.min = formatLocalDateInput(new Date());
       if (dateInput && !dateInput.value) {
         const tomorrow = new Date();
         tomorrow.setDate(tomorrow.getDate() + 1);
@@ -4988,7 +5021,19 @@
    * @param {string} goal      - Algorithmic optimisation goal (watch_time | comments | shares | clicks)
    * @returns {object}         - { scenes[], audioGuidance, platform, duration, goal }
    */
-  function generateVideoScript(idea, platform, duration, goal) {
+  // The studio's <select> values are short/medium/long and retention; older callers pass
+  // '15-30s' / '30-60s' and 'watch_time'. Normalise both so the options actually take effect.
+  const SCRIPT_DURATIONS = {
+    short: '15-30s', '15-30s': '15-30s',
+    medium: '30-60s', '30-60s': '30-60s',
+    long: '60-90s', '60-90s': '60-90s'
+  };
+  const SCRIPT_TARGET_SECONDS = { '15-30s': [15, 30], '30-60s': [30, 60], '60-90s': [60, 90] };
+  const SCRIPT_GOALS = { retention: 'watch_time', watch_time: 'watch_time', comments: 'comments', shares: 'shares', clicks: 'clicks' };
+
+  function generateVideoScript(idea, platform, durationInput, goalInput) {
+    const duration = SCRIPT_DURATIONS[durationInput] || '30-60s';
+    const goal = SCRIPT_GOALS[goalInput] || 'watch_time';
     const cleanIdea = (idea || '').trim() || 'Your topic here';
 
     const platformHooks = {
@@ -5009,8 +5054,8 @@
     const pInfo = platformHooks[platform] || platformHooks.tiktok;
     const goalNote = goalModifiers[goal] || goalModifiers.watch_time;
 
-    // Duration → scene count
-    const sceneCount = duration === '15-30s' ? 4 : duration === '30-60s' ? 5 : 5;
+    // Duration → scene count (short skips the proof scene; long adds an objection/FAQ scene)
+    const sceneCount = duration === '15-30s' ? 4 : duration === '30-60s' ? 5 : 6;
 
     const ideaUC = cleanIdea.charAt(0).toUpperCase() + cleanIdea.slice(1);
 
@@ -5052,6 +5097,17 @@
       });
     }
 
+    if (sceneCount >= 6) {
+      scenes.push({
+        id: '05',
+        title: 'Objection Handling / Quick FAQ',
+        visual: 'Presenter to camera • On-screen "But what about…?" question cards',
+        dialogue: `"You might be thinking: does ${cleanIdea} really work for smaller teams? Here's the honest answer: [address the #1 objection]."`,
+        ost: 'Objection text card → answer reveal • Calm, confident tone',
+        note: 'Answering the top objection keeps sceptical viewers watching through the deep dive.'
+      });
+    }
+
     scenes.push({
       id: String(sceneCount).padStart(2, '0'),
       title: 'Algorithmic CTA & Loop Ending',
@@ -5063,7 +5119,7 @@
 
     // Audio & pacing guidance
     const bpm = duration === '15-30s' ? '128–140 BPM' : duration === '30-60s' ? '110–128 BPM' : '100–115 BPM';
-    const cutFreq = duration === '15-30s' ? 'Cut every 1–2 s' : 'Cut every 2–4 s';
+    const cutFreq = duration === '15-30s' ? 'Cut every 1–2 s' : duration === '30-60s' ? 'Cut every 2–4 s' : 'Cut every 3–5 s';
     const sfx = platform === 'tiktok' || platform === 'instagram'
       ? 'Use trending audio from platform library for discoverability boost.'
       : 'Use royalty-free background track; spoken dialogue must be clear at 0 dB.';
@@ -5073,6 +5129,7 @@
       platform,
       duration,
       goal,
+      targetSeconds: SCRIPT_TARGET_SECONDS[duration],
       scenes,
       audioGuidance: { bpm, cutFreq, sfx, goalNote }
     };
@@ -5233,8 +5290,30 @@
   /**
    * Internal helper: paints generated script into the DOM
    */
+  // Stats computed from the generated script (these badges used to be fixed text in the HTML).
+  // Spoken length is estimated at ~150 words per minute (2.5 words/s), a typical on-camera pace.
+  function _paintScriptStats(result) {
+    const spoken = (result.scenes || []).map(s => String(s.dialogue || '').replace(/[“”"]/g, '')).join(' ');
+    const words = (spoken.match(/[\p{L}\p{N}'’-]+/gu) || []).length;
+    const seconds = Math.max(1, Math.round(words / 2.5));
+    const [minS, maxS] = result.targetSeconds || [30, 60];
+    const durEl = $('#script-est-duration');
+    const wordsEl = $('#script-word-count');
+    const fitEl = $('#script-retention-score');
+    if (durEl) durEl.textContent = `~${seconds}s spoken`;
+    if (wordsEl) wordsEl.textContent = `${words} words`;
+    if (fitEl) {
+      fitEl.textContent = seconds > maxS
+        ? `⚠ Over the ${minS}–${maxS}s target. Trim dialogue`
+        : seconds < minS
+          ? `ℹ Under ${minS}s. Room to expand the [placeholders]`
+          : `✓ Fits the ${minS}–${maxS}s target`;
+    }
+  }
+
   function _paintScriptOutput(result, scenesList, audioBox) {
     if (!scenesList) return;
+    _paintScriptStats(result);
 
     scenesList.innerHTML = result.scenes.map(scene => `
       <div class="script-scene-card">
@@ -5267,9 +5346,72 @@
    * @param {string} tone   - Tone hint ('inspiring' | 'educational' | 'bold' | 'conversational')
    * @returns {object}  { captionsByPlatform: { [platformKey]: CaptionCard[] }, benchmarks }
    */
+  // ---- Caption helpers ------------------------------------------------------
+  // Character limits per platform (the full copied post: caption + hashtags).
+  const CAPTION_LIMITS = { twitter: 280, threads: 500, bluesky: 300, instagram: 2200, tiktok: 2200, linkedin: 3000, facebook: 5000, youtube: 5000 };
+
+  // X counts emoji (and most non-Latin symbols) as 2 characters; approximate that conservatively.
+  function captionLength(text, platform) {
+    const chars = Array.from(String(text));
+    if (platform !== 'twitter') return chars.length;
+    return chars.reduce((n, ch) => n + (/\p{Extended_Pictographic}/u.test(ch) ? 2 : 1), 0);
+  }
+
+  // Valid hashtag from free text: letters/digits only, CamelCase words, max 30 chars.
+  // "AI & ML: what's next?" -> "#AiMlWhatsNext". Returns '' if nothing usable is left.
+  function topicHashtag(topic, lower = false) {
+    const words = String(topic || '').normalize('NFKD').replace(/['’]/g, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    let tag = words.map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join('').slice(0, 30);
+    if (lower) tag = tag.toLowerCase();
+    return tag && !/^\d+$/.test(tag) ? `#${tag}` : '';
+  }
+
+  // Tone styles. The base templates are written conversationally; other tones reshape them.
+  const stripEmoji = (s) => s.replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}\u{20E3}]/gu, '').replace(/[ \t]+\n/g, '\n').replace(/[ \t]{2,}/g, ' ').trim();
+  function applyCaptionTone(text, tone, topic) {
+    const paragraphs = text.split(/\n{2,}/).map(p => p.trim()).filter(Boolean);
+    switch (tone) {
+      case 'authoritative': {
+        const body = stripEmoji(text).replace(/!+/g, '.').replace(/\.{2,}/g, '.');
+        return `${topic}: what the evidence shows.\n\n${body}`;
+      }
+      case 'punchy': {
+        // Hook + call to action only: short, fast, skimmable.
+        if (paragraphs.length <= 2) return paragraphs.join('\n\n');
+        return `${paragraphs[0]}\n\n${paragraphs[paragraphs.length - 1]}`;
+      }
+      case 'educational':
+        return `📚 Quick lesson on ${topic}:\n\n${text}\n\nKey takeaway: build a repeatable process, measure it, and improve one step at a time. Save this as a reference.`;
+      case 'conversational':
+      default:
+        return text;
+    }
+  }
+
+  // Keep the full copied post (caption + hashtags) within the platform limit:
+  // drop hashtags first, then shorten the caption at a word boundary.
+  function fitCaptionToLimit(cap, platform) {
+    const limit = CAPTION_LIMITS[platform];
+    if (!limit) return cap;
+    const full = () => cap.text + (cap.hashtags.length ? '\n\n' + cap.hashtags.join(' ') : '');
+    while (cap.hashtags.length && captionLength(full(), platform) > limit) cap.hashtags.pop();
+    if (captionLength(full(), platform) > limit) {
+      let t = cap.text;
+      while (t.length && captionLength(t + '…', platform) > limit) t = t.slice(0, t.lastIndexOf(' ') > 0 ? t.lastIndexOf(' ') : t.length - 1);
+      cap.text = t.replace(/[\s,;:.-]+$/, '') + '…';
+    }
+    cap.charCount = captionLength(full(), platform);
+    cap.charLimit = limit;
+    return cap;
+  }
+
   function generateAlgorithmicCaptions(topic, tone) {
-    const cleanTopic = (topic || '').trim() || 'your brand story';
-    const toneAdj = { inspiring: 'motivational', educational: 'informative', bold: 'provocative', conversational: 'relatable' }[tone] || 'engaging';
+    // Long topics are trimmed at a word boundary so captions stay readable and within limits.
+    let cleanTopic = (topic || '').replace(/\s+/g, ' ').trim() || 'your brand story';
+    if (cleanTopic.length > 80) cleanTopic = cleanTopic.slice(0, 80).replace(/\s+\S*$/, '');
+    const year = new Date().getFullYear();
+    const topicTag = topicHashtag(cleanTopic);
+    const topicTagLower = topicHashtag(cleanTopic, true);
 
     // Derive benchmark data from state.posts
     const published = state.posts.filter(p => p.status === 'published');
@@ -5287,7 +5429,7 @@
         text: `Most people sleep on ${cleanTopic}.\n\nHere's what actually moves the needle:\n\n1. Focus on the signal, not the noise\n2. Ship your insight, not your doubt\n3. Consistency compounds\n\nWhat's your take? 👇`,
         algoMatch: 94,
         algoNote: 'Hook ≤80 chars, numbered list, closing question → maximises thread replies',
-        hashtags: ['#GrowthMindset', `#${cleanTopic.replace(/\s+/g, '')}`]
+        hashtags: ['#GrowthMindset', topicTag]
       },
       {
         text: `Unpopular opinion about ${cleanTopic}:\n\nThe barrier isn't strategy.\nIt's your willingness to start.\n\nThread 🧵👇`,
@@ -5296,10 +5438,10 @@
         hashtags: ['#Thread', '#Mindset']
       },
       {
-        text: `${cleanTopic} in 2025:\n\n❌ What doesn't work anymore\n✅ What actually does\n\nSave this. You'll thank me later. 🔖`,
+        text: `${cleanTopic} in ${year}:\n\n❌ What doesn't work anymore\n✅ What actually does\n\nSave this. You'll thank me later. 🔖`,
         algoMatch: 86,
         algoNote: 'Save prompt lifts bookmark rate; bookmark signals boost impressions',
-        hashtags: [`#${cleanTopic.replace(/\s+/g, '')}`, '#Tips']
+        hashtags: [topicTag, '#Tips']
       }
     ];
 
@@ -5309,13 +5451,13 @@
         text: `Stop scrolling. This is for you. 🛑\n\n${cleanTopic} changed how I see everything.\n\nHere's the truth nobody tells you:\n\n📌 It's simpler than you think.\n📌 Consistency beats talent.\n📌 Community is your unfair advantage.\n\nSave this for the days you need a reminder. 💾\n\n👇 Drop a 🔥 if this resonates.`,
         algoMatch: 97,
         algoNote: 'Pattern-interrupt opener before fold, carousel save prompt, emoji engagement trigger → Saves + Comments',
-        hashtags: ['#Motivation', `#${cleanTopic.replace(/\s+/g, '')}`, '#ContentCreator', '#Growth']
+        hashtags: ['#Motivation', topicTag, '#ContentCreator', '#Growth']
       },
       {
         text: `The day I understood ${cleanTopic} was the day everything shifted.\n\nI used to think it was luck.\n\nTurns out it was a system.\n\nSwipe → to see the full framework. ➡️`,
         algoMatch: 91,
         algoNote: 'Carousel swipe prompt keeps dwell time high, boosting Reel/Carousel reach',
-        hashtags: [`#${cleanTopic.replace(/\s+/g, '')}`, '#Reels', '#Learn']
+        hashtags: [topicTag, '#Reels', '#Learn']
       }
     ];
 
@@ -5325,7 +5467,7 @@
         text: `The secret about ${cleanTopic} that nobody talks about 👀 #fyp`,
         algoMatch: 98,
         algoNote: 'Short keyword-dense caption with #fyp → TikTok SEO & For You feed discoverability',
-        hashtags: ['#fyp', '#foryou', `#${cleanTopic.replace(/\s+/g, '').toLowerCase()}`, '#viral']
+        hashtags: ['#fyp', '#foryou', topicTagLower, '#viral']
       },
       {
         text: `POV: you finally understand ${cleanTopic} 💡 comment "YES" if you needed this`,
@@ -5337,7 +5479,7 @@
         text: `Things I wish someone told me about ${cleanTopic} sooner 😭 save this`,
         algoMatch: 90,
         algoNote: 'Relatable regret hook + save prompt → watch-time & saves signal',
-        hashtags: ['#fyp', '#tips', `#${cleanTopic.replace(/\s+/g, '').toLowerCase()}`]
+        hashtags: ['#fyp', '#tips', topicTagLower]
       }
     ];
 
@@ -5347,13 +5489,13 @@
         text: `I spent 90 days studying ${cleanTopic}.\n\nHere's what the data actually showed:\n\n.\n.\n.\n\nMost people focus on the wrong metric entirely.\n\nThe real signal is consistency of iteration — not volume.\n\nHere's the 3-part framework that changed my approach:\n\n1️⃣ Measure what matters (not what's easy)\n2️⃣ Iterate on the 20% that drives 80% of results\n3️⃣ Document everything — your biggest asset is your learning log\n\nWhat's your experience? Agree or disagree? ↓`,
         algoMatch: 96,
         algoNote: 'Dwell-time line breaks, B2B data framing, debate question → comment velocity & shares',
-        hashtags: ['#Leadership', `#${cleanTopic.replace(/\s+/g, '')}`, '#B2B', '#Growth']
+        hashtags: ['#Leadership', topicTag, '#B2B', '#Growth']
       },
       {
-        text: `Controversial take on ${cleanTopic}:\n\nThe companies winning in 2025 aren't the ones with the best tools.\n\nThey're the ones with the clearest thinking.\n\nAgree?\n\n♻️ Repost if this adds value to your network.`,
+        text: `Controversial take on ${cleanTopic}:\n\nThe companies winning in ${year} aren't the ones with the best tools.\n\nThey're the ones with the clearest thinking.\n\nAgree?\n\n♻️ Repost if this adds value to your network.`,
         algoMatch: 88,
         algoNote: 'Thought-leadership debate structure drives comments + reposts (LinkedIn\'s top signals)',
-        hashtags: ['#Strategy', '#Innovation', `#${cleanTopic.replace(/\s+/g, '')}`]
+        hashtags: ['#Strategy', '#Innovation', topicTag]
       }
     ];
 
@@ -5363,15 +5505,24 @@
         text: `Let's talk about ${cleanTopic} — because I think most of us have been thinking about it backwards.\n\nI've seen this pattern over and over in our community:\n\n✅ People who succeed don't start with more resources.\nThey start with a clearer intention.\n\nWhat's one thing about ${cleanTopic} you wish you'd learned earlier? Share below 👇\n\nP.S. If this helped, share it with someone who needs it today! 🙌`,
         algoMatch: 93,
         algoNote: 'Community-first framing, shareable takeaway, share CTA → Facebook distribution signal',
-        hashtags: [`#${cleanTopic.replace(/\s+/g, '')}`, '#Community', '#FacebookTips']
+        hashtags: [topicTag, '#Community', '#FacebookTips']
       },
       {
         text: `Quick question for the community:\n\nWhen it comes to ${cleanTopic}, what's your biggest challenge right now?\n\n🔴 Getting started\n🟡 Staying consistent\n🟢 Measuring results\n\nComment your colour below! 🎨`,
         algoMatch: 87,
         algoNote: 'Poll-style question → maximises comments, which are Facebook\'s highest-weight signal',
-        hashtags: [`#${cleanTopic.replace(/\s+/g, '')}`, '#Poll', '#Engagement']
+        hashtags: [topicTag, '#Poll', '#Engagement']
       }
     ];
+
+    // Apply the selected tone, drop empty/duplicate hashtags, and enforce platform limits.
+    for (const [platform, caps] of Object.entries(captionsByPlatform)) {
+      captionsByPlatform[platform] = caps.map(cap => fitCaptionToLimit({
+        ...cap,
+        text: applyCaptionTone(cap.text, tone, cleanTopic),
+        hashtags: Array.from(new Set((cap.hashtags || []).filter(Boolean)))
+      }, platform));
+    }
 
     return {
       captionsByPlatform,
@@ -5411,7 +5562,7 @@
       btnGen._spWired = true;
       btnGen.addEventListener('click', () => {
         const topic = ($('#caption-input-topic') || $('#caption-topic-input') || { value: '' }).value;
-        const tone = ($('#caption-input-tone') || $('#caption-tone-select') || { value: 'inspiring' }).value;
+        const tone = ($('#caption-input-tone') || $('#caption-tone-select') || { value: 'conversational' }).value;
 
         if (!topic.trim()) {
           showToast('Please enter a topic or idea first.', 'warning');
@@ -5470,6 +5621,7 @@
         </div>
         <p class="caption-text-area">${escapeHtml(cap.text)}</p>
         <p class="caption-algo-note">💡 ${escapeHtml(cap.algoNote)}</p>
+        ${cap.charLimit ? `<p class="caption-algo-note">📏 ${cap.charCount} / ${cap.charLimit} characters (incl. hashtags)</p>` : ''}
         ${cap.hashtags && cap.hashtags.length ? `<div class="caption-hashtags">${cap.hashtags.map(h => `<span class="caption-hashtag-chip">${escapeHtml(h)}</span>`).join(' ')}</div>` : ''}
         <div class="caption-card-actions">
           <button class="btn-copy-caption btn-sm" data-cap-index="${i}" data-cap-platform="${platformKey}">
@@ -9749,8 +9901,14 @@
       const content = parts.length >= 5
         ? parts.slice(3, parts.length - 1).join(',').trim()
         : (parts.slice(3).join(',') || '').trim();
-      const isValid = /^\d{4}-\d{2}-\d{2}$/.test(date) && validPlatforms.includes(platform) && content.length > 0;
-      parsed.push({ date, time, platform, content, campaign, isValid });
+      const when = new Date(`${date}T${/^\d{1,2}:\d{2}$/.test(time) ? time.padStart(5, '0') : '10:00'}:00`);
+      let reason = '';
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(when.getTime())) reason = 'invalid date (use YYYY-MM-DD)';
+      else if (when.getTime() < Date.now() - 60_000) reason = 'date/time is in the past';
+      else if (!validPlatforms.includes(platform)) reason = `unknown platform "${platform}"`;
+      else if (!content.length) reason = 'empty content';
+      const isValid = !reason;
+      parsed.push({ date, time, platform, content, campaign, isValid, reason });
     });
     state.library.parsedBatch = parsed;
     const preview = $('#bulk-csv-preview');
@@ -9769,7 +9927,7 @@
                 <span>${r.isValid ? '✓' : '⚠'}</span>
                 <span>${escapeHtml(r.date)} ${escapeHtml(r.time)}</span>
                 <span>${escapeHtml(r.platform)}</span>
-                <span class="bulk-preview-text">${escapeHtml(r.content)}</span>
+                <span class="bulk-preview-text">${escapeHtml(r.content)}${r.reason ? ` <em style="color:var(--text-muted);">(${escapeHtml(r.reason)})</em>` : ''}</span>
               </div>
             `).join('')}
           </div>
@@ -10248,6 +10406,11 @@
         postDate = new Date(`${dVal}T${tVal}:00`);
         if (isNaN(postDate.getTime())) {
           showToast('Invalid schedule date or time format.', 'error');
+          return;
+        }
+        // A scheduled post must be in the future (1-minute grace for clock drift / slow clicks).
+        if (postDate.getTime() < Date.now() - 60_000) {
+          showToast('That time has already passed. Pick a future date and time, or use "Post Now".', 'warning');
           return;
         }
       }
@@ -10824,7 +10987,8 @@
     // ------------------------------------------------------------------------
     // 11. Content Intelligence: Regenerate All
     // ------------------------------------------------------------------------
-    const btnRegenAll = $('#btn-regenerate-suggestions');
+    // The button in index.html is #btn-regenerate-all (this used to look for a non-existent ID).
+    const btnRegenAll = $('#btn-regenerate-all') || $('#btn-regenerate-suggestions');
     if (btnRegenAll) {
       btnRegenAll.addEventListener('click', () => {
         state.contentIntel.suggestions = generateSuggestions(6);
@@ -11574,12 +11738,14 @@
     const btnSampleCsv = $('#btn-load-sample-csv');
     if (btnSampleCsv && csvTextarea) {
       btnSampleCsv.addEventListener('click', () => {
+        // Sample dates start tomorrow so the sample batch never contains past (invalid) rows.
+        const day = (n) => formatLocalDateInput(new Date(Date.now() + n * 86400000));
         csvTextarea.value = [
           'date,time,platform,content,campaign',
-          '2026-12-02,09:30,linkedin,How B2B teams cut social reporting time by 70% using automated executive briefs.,Q4-Efficiency',
-          '2026-12-03,13:15,twitter,Evergreen content queues > one-off posts. Here is our 14-day recycling playbook.,Evergreen-Playbook',
-          '2026-12-04,17:00,instagram,Behind the scenes of our Q4 product sprint + creator workflow tips.,Creator-Sprint',
-          '2026-12-05,11:00,tiktok,3 hooks that doubled our organic watch time this month.,Video-Hooks'
+          `${day(1)},09:30,linkedin,How B2B teams cut social reporting time by 70% using automated executive briefs.,Q4-Efficiency`,
+          `${day(2)},13:15,twitter,Evergreen content queues > one-off posts. Here is our 14-day recycling playbook.,Evergreen-Playbook`,
+          `${day(3)},17:00,instagram,Behind the scenes of our Q4 product sprint + creator workflow tips.,Creator-Sprint`,
+          `${day(4)},11:00,tiktok,3 hooks that doubled our organic watch time this month.,Video-Hooks`
         ].join('\n');
         parseBulkCsvText(csvTextarea.value);
       });

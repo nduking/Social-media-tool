@@ -194,10 +194,33 @@
     state.emails = load(STORAGE_KEYS.EMAILS, DEFAULT_EMAILS);
     state.automations = load(STORAGE_KEYS.AUTOMATIONS, DEFAULT_AUTOMATIONS);
     state.tiers = load(STORAGE_KEYS.TIERS, DEFAULT_TIERS);
-    state.gateways = load(STORAGE_KEYS.GATEWAYS, DEFAULT_GATEWAYS);
+    state.gateways = load(STORAGE_KEYS.GATEWAYS, DEFAULT_GATEWAYS).map(scrubGatewaySecrets);
+    // Rewrite immediately so secrets saved by older versions are purged from localStorage now.
+    localStorage.setItem(STORAGE_KEYS.GATEWAYS, JSON.stringify(state.gateways));
+  }
+
+  // Payment gateway secrets must never be kept in the browser (localStorage is readable by any
+  // script on the page and persists on shared machines). Only a masked hint such as "••••1234"
+  // is kept so the console can show that a key was entered. Real keys belong in server/.env.
+  function secretHint(value) {
+    const v = String(value || '').trim();
+    if (!v) return '';
+    if (v.includes('•')) return v; // already a masked placeholder
+    return v.length >= 8 ? `••••${v.slice(-4)}` : '••••';
+  }
+
+  function scrubGatewaySecrets(g) {
+    if (!g || typeof g !== 'object') return g;
+    const { secKey, webhook, ...rest } = g;
+    return {
+      ...rest,
+      secKeyHint: rest.secKeyHint || secretHint(secKey),
+      webhookHint: rest.webhookHint || secretHint(webhook)
+    };
   }
 
   function saveAll() {
+    state.gateways = state.gateways.map(scrubGatewaySecrets);
     localStorage.setItem(STORAGE_KEYS.CUSTOMERS, JSON.stringify(state.customers));
     localStorage.setItem(STORAGE_KEYS.PAYMENTS, JSON.stringify(state.payments));
     localStorage.setItem(STORAGE_KEYS.EMAILS, JSON.stringify(state.emails));
@@ -490,8 +513,14 @@
     $('#gw-edit-id').value = g.id;
     $('#gw-mode').value = g.mode || 'live';
     $('#gw-pub-key').value = g.pubKey || '';
-    $('#gw-sec-key').value = g.secKey || '';
-    $('#gw-webhook').value = g.webhook || '';
+    // Secret fields always start empty: the browser never holds the saved values.
+    const sec = $('#gw-sec-key');
+    const hook = $('#gw-webhook');
+    sec.value = '';
+    hook.value = '';
+    sec.placeholder = g.secKeyHint ? `Saved (${g.secKeyHint}) · leave blank to keep` : 'sk_live_...';
+    hook.placeholder = g.webhookHint ? `Saved (${g.webhookHint}) · leave blank to keep` : 'whsec_...';
+    sec.required = !g.secKeyHint;
     if ($('#gw-test-result')) $('#gw-test-result').style.display = 'none';
     modal.removeAttribute('hidden');
   }
@@ -1017,8 +1046,13 @@
         if (!g) return;
         g.mode = $('#gw-mode').value;
         g.pubKey = $('#gw-pub-key').value.trim();
-        g.secKey = $('#gw-sec-key').value.trim();
-        g.webhook = $('#gw-webhook').value.trim();
+        // Keep only a masked hint of newly entered secrets, then wipe the inputs.
+        const newSecret = $('#gw-sec-key').value.trim();
+        const newWebhook = $('#gw-webhook').value.trim();
+        if (newSecret) g.secKeyHint = secretHint(newSecret);
+        if (newWebhook) g.webhookHint = secretHint(newWebhook);
+        $('#gw-sec-key').value = '';
+        $('#gw-webhook').value = '';
         g.connected = true;
         saveAll();
         $('#adm-gateway-modal').setAttribute('hidden', '');

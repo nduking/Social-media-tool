@@ -494,12 +494,16 @@
         </div>
         <div class="adm-field">
           <label for="gw-sec-key">Secret API Key</label>
-          <input type="password" id="gw-sec-key" class="adm-input" placeholder="sk_live_..." required>
+          <input type="password" id="gw-sec-key" class="adm-input" placeholder="sk_live_..." autocomplete="new-password" spellcheck="false" required>
         </div>
         <div class="adm-field">
           <label for="gw-webhook">Webhook Signing Secret</label>
-          <input type="text" id="gw-webhook" class="adm-input" placeholder="whsec_...">
+          <input type="password" id="gw-webhook" class="adm-input" placeholder="whsec_..." autocomplete="new-password" spellcheck="false">
         </div>
+        <p style="font-size:0.75rem;color:var(--adm-text-sub);margin:0;">
+          Secrets are never stored in this browser; only the last 4 characters are kept to show a key was entered.
+          For live payments, set the keys on the server in <code>server/.env</code> (e.g. <code>STRIPE_SECRET_KEY</code>, <code>STRIPE_WEBHOOK_SECRET</code>).
+        </p>
         <div id="gw-test-result" style="font-size:0.8rem;color:var(--adm-green);display:none;"></div>
         <div style="display:flex;justify-content:space-between;gap:10px;margin-top:6px;">
           <button type="button" id="btn-gw-test-ping" class="adm-btn adm-btn-outline">Test Webhook</button>
