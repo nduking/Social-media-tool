@@ -638,7 +638,8 @@ body.light-theme .lp-navbar {
 }
 
 /* Auth */
-.lp-oauth-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+/* One equal-width column per visible sign-in button (hidden buttons take no space). */
+.lp-oauth-row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; }
 .lp-oauth-btn {
   display: inline-flex;
   align-items: center;

@@ -358,6 +358,8 @@
   function getCustomerSession() {
     let sess = getCookieJson(COOKIE_NAMES.CUSTOMER) || readJson(KEYS.USER_SESSION, null);
     if (!sess || !sess.email) return null;
+    // Auth tokens now live only in an HttpOnly cookie set by the server; purge legacy copies.
+    delete sess.token;
     // Sync live tier/status from admin customer store
     const customers = getCustomers();
     const live = customers.find(c => c.email.toLowerCase() === sess.email.toLowerCase());
@@ -373,6 +375,7 @@
   }
 
   function logoutCustomer() {
+    fetch('/api/public/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
     localStorage.removeItem(KEYS.USER_SESSION);
     deleteCookie(COOKIE_NAMES.CUSTOMER);
   }
@@ -442,7 +445,7 @@
         role: 'super_admin',
         email: data.admin?.email || cleanEmail,
         name: data.admin?.name || 'Super Admin',
-        token: data.token || '',
+        // No token here: the server set it as an HttpOnly cookie that scripts cannot read.
         loggedInAt: new Date().toISOString()
       };
       writeJson(KEYS.ADMIN_SESSION, adminSess);
@@ -459,7 +462,9 @@
 
   function getAdminSession() {
     const s = getCookieJson(COOKIE_NAMES.ADMIN) || readJson(KEYS.ADMIN_SESSION, null);
-    if (s && s.role === 'super_admin' && s.token) {
+    // This is only a UI hint; the server verifies the HttpOnly session cookie on every admin call.
+    if (s && s.role === 'super_admin') {
+      delete s.token; // purge legacy JS-readable tokens
       writeJson(KEYS.ADMIN_SESSION, s);
       setInfiniteCookie(COOKIE_NAMES.ADMIN, s);
       return s;
@@ -468,7 +473,7 @@
   }
 
   function logoutSuperAdmin() {
-    fetch('/api/admin/logout', { method: 'POST' }).catch(() => {});
+    fetch('/api/admin/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
     localStorage.removeItem(KEYS.ADMIN_SESSION);
     deleteCookie(COOKIE_NAMES.ADMIN);
   }
@@ -503,8 +508,8 @@
       if (!res.ok || !data.ok) return { ok: false, error: data.error || 'Registration failed' };
       const localRes = registerCustomer(enriched);
       const session = localRes.ok
-        ? { ...localRes.session, token: data.token || '' }
-        : { role: 'customer', customerId: data.customer.id, name: data.customer.name, company: data.customer.company, email: data.customer.email, plan: data.customer.tier, status: data.customer.status, currency: data.customer.currency || geo.currency, token: data.token || '' };
+        ? { ...localRes.session }
+        : { role: 'customer', customerId: data.customer.id, name: data.customer.name, company: data.customer.company, email: data.customer.email, plan: data.customer.tier, status: data.customer.status, currency: data.customer.currency || geo.currency };
       writeJson(KEYS.USER_SESSION, session);
       setInfiniteCookie(COOKIE_NAMES.CUSTOMER, session);
       return { ok: true, session, customer: data.customer };
@@ -540,7 +545,6 @@
         plan: c.tier,
         status: c.status,
         provider: payload.provider || 'email',
-        token: data.token || '',
         loggedInAt: new Date().toISOString()
       };
       writeJson(KEYS.USER_SESSION, session);
@@ -551,16 +555,11 @@
     }
   }
 
-  function getUserAuthHeaders() {
-    const sess = getCustomerSession();
-    return sess && sess.token ? { 'X-User-Token': sess.token } : {};
-  }
-
   async function fetchUserSocialAccounts(email) {
     if (!email) return null;
     try {
       const res = await fetch(`/api/user/accounts?email=${encodeURIComponent(email)}`, {
-        headers: getUserAuthHeaders()
+        credentials: 'same-origin'
       });
       if (!res.ok) return null;
       const data = await res.json();
@@ -575,13 +574,68 @@
     try {
       await fetch('/api/user/accounts', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...getUserAuthHeaders() },
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, accounts })
       });
     } catch { /* offline fallback */ }
   }
 
+  // Real OAuth: the browser is sent to the provider; the server finishes the flow and sets the
+  // HttpOnly session cookie, then returns to landing.html?oauth=success.
+  function startOAuth(provider, plan = 'standard') {
+    const key = String(provider || '').toLowerCase();
+    if (key !== 'google' && key !== 'microsoft') return;
+    const qs = new URLSearchParams({ plan: String(plan || 'standard') });
+    window.location.href = `/api/auth/${key}/start?${qs}`;
+  }
+
+  async function getEnabledOAuthProviders() {
+    try {
+      const res = await fetch('/api/auth/providers', { cache: 'no-store' });
+      if (!res.ok) return [];
+      const data = await res.json();
+      return Array.isArray(data.providers) ? data.providers : [];
+    } catch {
+      return [];
+    }
+  }
+
+  // Builds the UI session from the server's view of the HttpOnly session cookie.
+  async function hydrateSessionFromServer() {
+    try {
+      const res = await fetch('/api/public/me', { credentials: 'same-origin', cache: 'no-store' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok || !data.customer) return { ok: false, error: data.error || 'Sign-in could not be completed.' };
+      const c = data.customer;
+      const customers = getCustomers();
+      if (!customers.some(x => String(x.email).toLowerCase() === String(c.email).toLowerCase())) {
+        customers.unshift(c);
+        writeJson(KEYS.CUSTOMERS, customers);
+      }
+      const session = {
+        role: 'customer',
+        customerId: c.id,
+        name: c.name,
+        company: c.company,
+        email: c.email,
+        plan: c.tier,
+        status: c.status,
+        provider: c.provider || 'email',
+        loggedInAt: new Date().toISOString()
+      };
+      writeJson(KEYS.USER_SESSION, session);
+      setInfiniteCookie(COOKIE_NAMES.CUSTOMER, session);
+      return { ok: true, session, customer: c };
+    } catch {
+      return { ok: false, error: 'Unable to reach authentication server.' };
+    }
+  }
+
   window.SocialPulseAuth = {
+    startOAuth,
+    getEnabledOAuthProviders,
+    hydrateSessionFromServer,
     KEYS,
     SUPER_ADMIN_ACCOUNT,
     registerCustomer,
