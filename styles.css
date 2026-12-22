@@ -1394,6 +1394,12 @@ input[type="date"], input[type="time"] {
   box-shadow: 0 2px 8px rgba(59, 130, 246, 0.35);
 }
 
+/* The Post now / Schedule switch hides these with the `hidden` attribute; their display rules
+   would otherwise override it and show both action buttons and the date fields at once. */
+.schedule-inputs-row[hidden],
+.publish-mode-hint[hidden],
+.publish-buttons-group > [hidden] { display: none !important; }
+
 .publish-mode-hint {
   margin: 0;
   font-size: 0.82rem;

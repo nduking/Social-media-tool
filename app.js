@@ -10760,7 +10760,12 @@
       const now = new Date();
       const targetDay = top.dayIndex === 6 ? 0 : top.dayIndex + 1;
       let daysAhead = (targetDay - now.getDay() + 7) % 7;
-      if (daysAhead === 0) daysAhead = 7;
+      // Today's slot only counts if it is still at least 15 minutes away; otherwise use next week's.
+      if (daysAhead === 0) {
+        const slotToday = new Date(now);
+        slotToday.setHours(top.hour, 0, 0, 0);
+        if (slotToday.getTime() - now.getTime() < 15 * 60_000) daysAhead = 7;
+      }
 
       const recDate = new Date(now);
       recDate.setDate(now.getDate() + daysAhead);
