@@ -3,6 +3,26 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
+import {
+  configureBluesky, startBlueskyWorker, BlueskyError,
+  connectAccount as bskyConnect, disconnectAccount as bskyDisconnect, getAccount as bskyGetAccount,
+  createPost as bskyCreatePost, listPosts as bskyListPosts, cancelPost as bskyCancelPost,
+  getAnalytics as bskyGetAnalytics
+} from './bluesky.mjs';
+import {
+  configureMeta, startMetaWorker, MetaError, isMetaConfigured,
+  startConnect as metaStartConnect, finishConnect as metaFinishConnect, getAccount as metaGetAccount,
+  selectTargets as metaSelectTargets, disconnect as metaDisconnect, createPost as metaCreatePost,
+  listPosts as metaListPosts, cancelPost as metaCancelPost, getAnalytics as metaGetAnalytics,
+  readPublicMedia as metaReadPublicMedia, handleDeauthorize as metaDeauthorize,
+  handleDataDeletion as metaDataDeletion, deletionStatus as metaDeletionStatus
+} from './meta.mjs';
+import {
+  configureSocial, startSocialWorker, SocialError, SOCIAL_PLATFORMS,
+  startConnect as socialStartConnect, finishConnect as socialFinishConnect, getAccounts as socialGetAccounts,
+  updateSettings as socialUpdateSettings, disconnect as socialDisconnect, createPost as socialCreatePost,
+  listPosts as socialListPosts, cancelPost as socialCancelPost, getAnalytics as socialGetAnalytics
+} from './social.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..');
@@ -278,7 +298,9 @@ async function finishOAuth(req, res, providerKey, url) {
     return oauthFail(res, 'provider_error');
   }
 
+  purgeOrphanIntegrations(identity.email); // before the read-modify-write below
   const store = readStore();
+  let passwordRemoved = false;
   let cust = store.customers.find(c => c.oauth && c.oauth[providerKey] === identity.identityKey);
   if (!cust) {
     const byEmail = store.customers.find(c => String(c.email || '').toLowerCase() === identity.email);
@@ -287,10 +309,20 @@ async function finishOAuth(req, res, providerKey, url) {
       if (!identity.emailVerified) return oauthFail(res, 'account_exists');
       cust = byEmail;
       cust.oauth = { ...(cust.oauth || {}), [providerKey]: identity.identityKey };
+      if (cust.emailVerified !== true && cust.password) {
+        // The account was created with a password by someone who never proved they own this
+        // address; the provider has just proved that this person does. The verified owner takes
+        // the account over: the unverified password stops working and every existing session ends.
+        // (Otherwise anyone could pre-register a victim's email and keep a way in after they arrive.)
+        cust.password = '';
+        cust.sessionVersion = (Number(cust.sessionVersion) || 0) + 1;
+        passwordRemoved = true;
+      }
+      cust.emailVerified = true;
     } else {
       const tier = store.tiers.find(t => t.id === pending.plan) || store.tiers[1] || store.tiers[0];
       cust = {
-        id: 'cus-' + Date.now(),
+        id: 'cus-' + crypto.randomUUID(),
         name: identity.name,
         company: 'Workspace',
         email: identity.email,
@@ -304,7 +336,9 @@ async function finishOAuth(req, res, providerKey, url) {
         countryCode: 'US',
         nextBilling: new Date(Date.now() + 86400000 * 14).toISOString().slice(0, 10),
         provider: providerKey,
-        oauth: { [providerKey]: identity.identityKey }
+        oauth: { [providerKey]: identity.identityKey },
+        emailVerified: identity.emailVerified,
+        sessionVersion: 0
       };
       store.customers.unshift(cust);
       const now = new Date();
@@ -319,10 +353,10 @@ async function finishOAuth(req, res, providerKey, url) {
     }
     writeStore(store);
   }
-  if (cust.status === 'suspended') return oauthFail(res, 'suspended');
+  if (isInactiveCustomer(cust)) return oauthFail(res, 'suspended');
 
-  return redirect(res, '/landing.html?oauth=success', [
-    sessionCookie(USER_COOKIE, issueUserToken(cust.email), USER_SESSION_TTL_MS),
+  return redirect(res, `/landing.html?oauth=success${passwordRemoved ? '&notice=password_removed' : ''}`, [
+    sessionCookie(USER_COOKIE, issueUserToken(cust), USER_SESSION_TTL_MS),
     `${OAUTH_STATE_COOKIE}=; Path=/api/auth; HttpOnly; SameSite=Lax; Max-Age=0${COOKIE_SECURE ? '; Secure' : ''}`
   ]);
 }
@@ -383,10 +417,16 @@ function migrateLegacyPasswords() {
   }
 }
 
-function issueUserToken(email) {
+// The token names the customer record (cid) and its session version (sv). Bumping
+// customer.sessionVersion ends every session at once (logout, suspension, account takeover by the
+// verified owner), and a deleted-then-recreated customer with the same email gets a new id, so
+// old tokens stop working.
+function issueUserToken(cust) {
   const payload = Buffer.from(JSON.stringify({
-    email: String(email).trim().toLowerCase(),
-    exp: Date.now() + 7 * 24 * 3600_000
+    email: String(cust.email).trim().toLowerCase(),
+    cid: String(cust.id),
+    sv: Number(cust.sessionVersion) || 0,
+    exp: Date.now() + USER_SESSION_TTL_MS
   })).toString('base64url');
   const sig = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
   return `${payload}.${sig}`;
@@ -409,9 +449,66 @@ function verifyUserToken(token) {
   }
 }
 
+// Statuses that lose access to the app and its integrations. ('past_due' keeps access as a grace period.)
+const INACTIVE_STATUSES = new Set(['suspended', 'cancelled', 'canceled', 'deleted']);
+const isInactiveCustomer = (c) => INACTIVE_STATUSES.has(String(c && c.status || '').toLowerCase());
+const findCustomerByEmail = (store, email) => store.customers.find(c => String(c.email || '').toLowerCase() === String(email || '').toLowerCase());
+
+// Checks a user session against the live customer record, not just the signature.
+// Returns { email, cust } or { status, code, error }.
+function resolveUserSession(token) {
+  const claims = verifyUserToken(token);
+  if (!claims) return { status: 401, code: 'not_signed_in', error: 'Sign in to continue.' };
+  const cust = findCustomerByEmail(readStore(), claims.email);
+  if (!cust || String(cust.id) !== claims.cid || (Number(cust.sessionVersion) || 0) !== claims.sv) {
+    return { status: 401, code: 'session_expired', error: 'Your session has ended. Please sign in again.' };
+  }
+  if (isInactiveCustomer(cust)) return { status: 403, code: 'account_inactive', error: 'This account is suspended or closed. Please contact support.' };
+  return { email: claims.email, cust };
+}
+
+// Used by the publishing workers: scheduled posts of suspended or closed accounts are not published.
+function isUserActive(email) {
+  const cust = findCustomerByEmail(readStore(), email);
+  return !!cust && !isInactiveCustomer(cust);
+}
+
+// Removes every social connection and queued post held for an email, revoking access where the
+// network supports it. Each call below does its own synchronous read-modify-write, so never call
+// this between another readStore() and writeStore().
+function purgeIntegrations(email) {
+  const e = String(email || '').toLowerCase();
+  if (!e) return;
+  bskyDisconnect(e);
+  metaDisconnect(e);
+  for (const p of SOCIAL_PLATFORMS) socialDisconnect(p, e);
+  const store = readStore();
+  if (store.userAccounts[e]) { delete store.userAccounts[e]; writeStore(store); }
+}
+
+// Integration data must never outlive its customer: a new sign-up with the same email would inherit it.
+function purgeOrphanIntegrations(onlyEmail = null) {
+  const store = readStore();
+  const known = new Set(store.customers.map(c => String(c.email || '').toLowerCase()));
+  const held = new Set([
+    ...Object.keys(store.userAccounts || {}),
+    ...Object.keys((store.bluesky && store.bluesky.accounts) || {}),
+    ...Object.keys((store.meta && store.meta.accounts) || {}),
+    ...Object.keys((store.social && store.social.accounts) || {}),
+    ...[store.bluesky, store.meta, store.social].flatMap(m => (m && Array.isArray(m.jobs) ? m.jobs : []).filter(j => j.status === 'scheduled').map(j => j.email))
+  ].map(e => String(e).toLowerCase()));
+  let purged = 0;
+  for (const e of held) {
+    if (known.has(e) || (onlyEmail && e !== String(onlyEmail).toLowerCase())) continue;
+    purgeIntegrations(e);
+    purged += 1;
+  }
+  if (purged) console.log(`[SocialPulse Dev Server] Removed social connections of ${purged} account(s) that no longer exist.`);
+}
+
 function sanitizeCustomer(c) {
   if (!c || typeof c !== 'object') return c;
-  const { password, oauth, ...safe } = c;
+  const { password, oauth, sessionVersion, ...safe } = c;
   return safe;
 }
 
@@ -452,7 +549,8 @@ const MIME_TYPES = {
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.svg': 'image/svg+xml',
-  '.ico': 'image/x-icon'
+  '.ico': 'image/x-icon',
+  '.txt': 'text/plain; charset=utf-8'
 };
 
 const DEFAULT_STORE = {
@@ -502,7 +600,10 @@ function readStore() {
       tiers: Array.isArray(parsed.tiers) && parsed.tiers.length ? parsed.tiers : DEFAULT_STORE.tiers,
       customers: Array.isArray(parsed.customers) ? parsed.customers : DEFAULT_STORE.customers,
       emails: Array.isArray(parsed.emails) ? parsed.emails : DEFAULT_STORE.emails,
-      userAccounts: parsed.userAccounts && typeof parsed.userAccounts === 'object' ? parsed.userAccounts : {}
+      userAccounts: parsed.userAccounts && typeof parsed.userAccounts === 'object' ? parsed.userAccounts : {},
+      bluesky: parsed.bluesky && typeof parsed.bluesky === 'object' ? parsed.bluesky : { accounts: {}, jobs: [] },
+      meta: parsed.meta && typeof parsed.meta === 'object' ? parsed.meta : { accounts: {}, jobs: [], deletions: {} },
+      social: parsed.social && typeof parsed.social === 'object' ? parsed.social : { accounts: {}, jobs: [] }
     };
   } catch (err) {
     // Never fall back to defaults here: the next write would silently wipe all real data.
@@ -684,24 +785,44 @@ function requireUserForEmail(req, res, targetEmail) {
   const authHeader = String(req.headers['authorization'] || '');
   const bearer = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : '';
   const userToken = parseCookies(req)[USER_COOKIE] || bearer || String(req.headers['x-user-token'] || '').trim();
-  const claims = verifyUserToken(userToken);
-  if (!claims || claims.email !== String(targetEmail || '').trim().toLowerCase()) {
+  const session = resolveUserSession(userToken);
+  if (session.error) {
+    sendJson(res, session.status, { ok: false, error: session.error, code: session.code });
+    return false;
+  }
+  if (session.email !== String(targetEmail || '').trim().toLowerCase()) {
     sendJson(res, 401, { ok: false, error: 'Unauthorized: valid user session token required.' });
     return false;
   }
   return true;
 }
 
-function readBody(req) {
+// Oversized bodies resolve to { __tooLarge: true } so routes can return a clear 413.
+// Raw body as a string (for application/x-www-form-urlencoded callbacks from Meta).
+function readRawBody(req, maxBytes = 100_000) {
   return new Promise((resolve) => {
     let raw = '';
     let done = false;
     req.on('data', chunk => {
       if (done) return;
       raw += chunk;
-      if (raw.length > 2e6) {
+      if (raw.length > maxBytes) { done = true; resolve(''); req.destroy(); }
+    });
+    req.on('error', () => { if (!done) { done = true; resolve(''); } });
+    req.on('end', () => { if (!done) { done = true; resolve(raw); } });
+  });
+}
+
+function readBody(req, maxBytes = 2e6) {
+  return new Promise((resolve) => {
+    let raw = '';
+    let done = false;
+    req.on('data', chunk => {
+      if (done) return;
+      raw += chunk;
+      if (raw.length > maxBytes) {
         done = true;
-        resolve({});
+        resolve({ __tooLarge: true });
         req.destroy();
       }
     });
@@ -800,6 +921,7 @@ async function handleRequest(req, res) {
 
     // Await the geo lookup BEFORE reading the store, so read-modify-write below has no await in it.
     const geo = await lookupGeoForRequest(req, url);
+    purgeOrphanIntegrations(email); // a new account never inherits leftovers of a deleted one
 
     const store = readStore();
     const plan = str(body.plan, 64);
@@ -816,7 +938,7 @@ async function handleRequest(req, res) {
       const mNgn = Number(tier.monthlyNgn) || (Number(tier.monthlyPrice) * 1500);
       const trialPriceLabel = currency === 'NGN' ? `₦${mNgn.toLocaleString()}/mo` : `$${tier.monthlyPrice}/mo`;
       cust = {
-        id: 'cus-' + Date.now(),
+        id: 'cus-' + crypto.randomUUID(),
         name: str(body.name, 80) || email.split('@')[0],
         company: str(body.company, 100) || 'Workspace',
         email,
@@ -829,7 +951,9 @@ async function handleRequest(req, res) {
         currency,
         countryCode,
         nextBilling: new Date(Date.now() + 86400000 * 14).toISOString().slice(0, 10),
-        provider: 'email'
+        provider: 'email',
+        emailVerified: false, // nobody has proved they own this address
+        sessionVersion: 0
       };
       store.customers.unshift(cust);
       const now = new Date();
@@ -844,7 +968,7 @@ async function handleRequest(req, res) {
     }
     writeStore(store);
     return sendJson(res, 200, { ok: true, customer: sanitizeCustomer(cust) }, {
-      'Set-Cookie': sessionCookie(USER_COOKIE, issueUserToken(cust.email), USER_SESSION_TTL_MS)
+      'Set-Cookie': sessionCookie(USER_COOKIE, issueUserToken(cust), USER_SESSION_TTL_MS)
     });
   }
 
@@ -864,14 +988,14 @@ async function handleRequest(req, res) {
     if (!cust || !cust.password || !password || !verifyPassword(password, cust.password)) {
       return sendJson(res, 401, { ok: false, error: 'Incorrect email or password.' });
     }
-    if (cust.status === 'suspended') return sendJson(res, 403, { ok: false, error: 'Account is suspended. Please contact support.' });
+    if (isInactiveCustomer(cust)) return sendJson(res, 403, { ok: false, error: 'This account is suspended or closed. Please contact support.', code: 'account_inactive' });
     if (!cust.password.startsWith('scrypt:')) {
       cust.password = hashPassword(password);
       writeStore(store);
     }
 
     return sendJson(res, 200, { ok: true, customer: sanitizeCustomer(cust) }, {
-      'Set-Cookie': sessionCookie(USER_COOKIE, issueUserToken(cust.email), USER_SESSION_TTL_MS)
+      'Set-Cookie': sessionCookie(USER_COOKIE, issueUserToken(cust), USER_SESSION_TTL_MS)
     });
   }
 
@@ -893,16 +1017,22 @@ async function handleRequest(req, res) {
 
   // Current customer from the HttpOnly session cookie (used to hydrate the UI after OAuth).
   if (pathname === '/api/public/me' && req.method === 'GET') {
-    const claims = verifyUserToken(parseCookies(req)[USER_COOKIE] || '');
-    if (!claims) return sendJson(res, 401, { ok: false, error: 'Not signed in.' });
-    const store = readStore();
-    const cust = store.customers.find(c => String(c.email || '').toLowerCase() === claims.email);
-    if (!cust) return sendJson(res, 401, { ok: false, error: 'Not signed in.' });
-    if (cust.status === 'suspended') return sendJson(res, 403, { ok: false, error: 'Account is suspended.' });
-    return sendJson(res, 200, { ok: true, customer: sanitizeCustomer(cust) });
+    const session = resolveUserSession(parseCookies(req)[USER_COOKIE] || '');
+    if (session.error) return sendJson(res, session.status, { ok: false, error: session.error, code: session.code });
+    return sendJson(res, 200, { ok: true, customer: sanitizeCustomer(session.cust) });
   }
 
   if (pathname === '/api/public/logout' && req.method === 'POST') {
+    // Signing out ends every session of this account (a copied cookie stops working too).
+    const claims = verifyUserToken(parseCookies(req)[USER_COOKIE] || '');
+    if (claims) {
+      const store = readStore();
+      const cust = findCustomerByEmail(store, claims.email);
+      if (cust && String(cust.id) === claims.cid && (Number(cust.sessionVersion) || 0) === claims.sv) {
+        cust.sessionVersion = (Number(cust.sessionVersion) || 0) + 1;
+        writeStore(store);
+      }
+    }
     return sendJson(res, 200, { ok: true }, { 'Set-Cookie': clearCookie(USER_COOKIE) });
   }
 
@@ -929,6 +1059,218 @@ async function handleRequest(req, res) {
     const token = getAdminTokenFromRequest(req);
     if (token) adminSessions.delete(token);
     return sendJson(res, 200, { ok: true }, { 'Set-Cookie': clearCookie(ADMIN_COOKIE) });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Bluesky integration (requires a signed-in customer; see server/bluesky.mjs)
+  // ---------------------------------------------------------------------------
+  // ---------------------------------------------------------------------------
+  // Meta (Facebook Pages + Instagram). See server/meta.mjs.
+  // ---------------------------------------------------------------------------
+  if (pathname.startsWith('/api/meta/')) {
+    const metaFail = (err) => {
+      if (err instanceof MetaError) return sendJson(res, err.status || 400, { ok: false, error: err.message, code: err.code });
+      throw err;
+    };
+    try {
+      // Public, unguessable, short-lived image URLs that Instagram downloads from.
+      const mediaMatch = pathname.match(/^\/api\/meta\/media\/([A-Za-z0-9_-]{32}\.jpg)$/);
+      if (mediaMatch && req.method === 'GET') {
+        const buf = metaReadPublicMedia(mediaMatch[1]);
+        if (!buf) { res.writeHead(404, SECURITY_HEADERS); return res.end(); }
+        res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': buf.length, 'Cache-Control': 'no-store', ...SECURITY_HEADERS });
+        return res.end(buf);
+      }
+      // Server-to-server callbacks from Meta (signed_request, verified with the app secret).
+      if ((pathname === '/api/meta/deauthorize' || pathname === '/api/meta/data-deletion') && req.method === 'POST') {
+        if (!checkRateLimit(req, res, 'meta-callback', 120, 15 * 60_000)) return;
+        const signed = new URLSearchParams(await readRawBody(req)).get('signed_request');
+        const out = pathname === '/api/meta/deauthorize' ? metaDeauthorize(signed) : metaDataDeletion(signed);
+        return sendJson(res, 200, out);
+      }
+      if (pathname === '/api/meta/data-deletion/status' && req.method === 'GET') {
+        const st = metaDeletionStatus(url.searchParams.get('code'));
+        return sendJson(res, st ? 200 : 404, st ? { ok: true, ...st } : { ok: false, error: 'Unknown confirmation code.' });
+      }
+      // OAuth callback: identified by the pending state, not the (SameSite=Strict) session cookie.
+      if (pathname === '/api/meta/oauth/callback' && req.method === 'GET') {
+        const dest = await metaFinishConnect({
+          state: str(url.searchParams.get('state'), 200),
+          cookieState: parseCookies(req).sp_meta_state || '',
+          code: str(url.searchParams.get('code'), 2000),
+          error: url.searchParams.get('error')
+        });
+        res.writeHead(302, { Location: dest, 'Cache-Control': 'no-store', 'Set-Cookie': `sp_meta_state=; Path=/api/meta; HttpOnly; SameSite=Lax; Max-Age=0${COOKIE_SECURE ? '; Secure' : ''}`, ...SECURITY_HEADERS });
+        return res.end();
+      }
+
+      const session = resolveUserSession(parseCookies(req)[USER_COOKIE] || '');
+      if (session.error) {
+        if (pathname === '/api/meta/connect/start') { res.writeHead(302, { Location: `/landing.html?oauth_error=${session.code === 'account_inactive' ? 'suspended' : 'signin_required'}` }); return res.end(); }
+        return sendJson(res, session.status, { ok: false, error: session.error, code: session.code, configured: isMetaConfigured() });
+      }
+      const email = session.email;
+      if (pathname === '/api/meta/connect/start' && req.method === 'GET') {
+        if (!checkRateLimit(req, res, 'meta-connect', 20, 15 * 60_000)) return;
+        let start;
+        try { start = metaStartConnect(email); } catch (err) {
+          res.writeHead(302, { Location: `/index.html?meta_error=${err.code === 'not_configured' ? 'not_configured' : 'provider_error'}` }); return res.end();
+        }
+        res.writeHead(302, { Location: start.url, 'Cache-Control': 'no-store', 'Set-Cookie': `sp_meta_state=${start.state}; Path=/api/meta; HttpOnly; SameSite=Lax; Max-Age=${start.stateTtlSeconds}${COOKIE_SECURE ? '; Secure' : ''}`, ...SECURITY_HEADERS });
+        return res.end();
+      }
+      if (pathname === '/api/meta/account' && req.method === 'GET') return sendJson(res, 200, { ok: true, account: metaGetAccount(email) });
+      if (pathname === '/api/meta/select' && req.method === 'POST') {
+        const body = await readBody(req, 10_000);
+        return sendJson(res, 200, { ok: true, account: metaSelectTargets(email, { pageId: body.pageId, igPageId: body.igPageId }) });
+      }
+      if (pathname === '/api/meta/disconnect' && req.method === 'POST') { metaDisconnect(email); return sendJson(res, 200, { ok: true }); }
+      if (pathname === '/api/meta/posts' && req.method === 'GET') return sendJson(res, 200, { ok: true, posts: metaListPosts(email) });
+      if (pathname === '/api/meta/posts' && req.method === 'POST') {
+        if (!checkRateLimit(req, res, 'meta-post', 60, 15 * 60_000)) return;
+        const body = await readBody(req, 50e6); // up to 10 images of 8 MB, base64-encoded
+        if (body.__tooLarge) return sendJson(res, 413, { ok: false, error: 'Images are too large (8 MB per image, 10 images max).' });
+        const result = await metaCreatePost(email, {
+          platform: body.platform,
+          text: typeof body.text === 'string' ? body.text : '',
+          images: Array.isArray(body.images) ? body.images : [],
+          scheduledAt: body.scheduledAt || null
+        });
+        return sendJson(res, 200, { ok: true, ...result });
+      }
+      const cancelMeta = pathname.match(/^\/api\/meta\/posts\/([0-9a-f-]{36})$/);
+      if (cancelMeta && req.method === 'DELETE') return sendJson(res, 200, { ok: true, ...metaCancelPost(email, cancelMeta[1]) });
+      if (pathname === '/api/meta/analytics' && req.method === 'GET') {
+        if (!checkRateLimit(req, res, 'meta-analytics', 120, 15 * 60_000)) return;
+        return sendJson(res, 200, { ok: true, analytics: await metaGetAnalytics(email) });
+      }
+      return sendJson(res, 404, { ok: false, error: 'Not found.' });
+    } catch (err) {
+      return metaFail(err);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // LinkedIn, X, TikTok, YouTube (OAuth 2.0). See server/social.mjs.
+  // ---------------------------------------------------------------------------
+  if (pathname.startsWith('/api/social/')) {
+    const socialFail = (err) => {
+      if (err instanceof SocialError) return sendJson(res, err.status || 400, { ok: false, error: err.message, code: err.code });
+      throw err;
+    };
+    const m = pathname.match(/^\/api\/social\/([a-z]+)\/(oauth\/callback|connect\/start|disconnect|settings|analytics)$/);
+    const platform = m && SOCIAL_PLATFORMS.includes(m[1]) ? m[1] : null;
+    const action = platform ? m[2] : null;
+    const stateCookie = platform ? `sp_${platform}_state` : '';
+    const cookieAttrs = platform ? `Path=/api/social/${platform}; HttpOnly; SameSite=Lax${COOKIE_SECURE ? '; Secure' : ''}` : '';
+    try {
+      // OAuth callback: identified by the pending state, not the (SameSite=Strict) session cookie.
+      if (action === 'oauth/callback' && req.method === 'GET') {
+        const dest = await socialFinishConnect(platform, {
+          state: str(url.searchParams.get('state'), 200),
+          cookieState: parseCookies(req)[stateCookie] || '',
+          code: str(url.searchParams.get('code'), 2000),
+          error: url.searchParams.get('error')
+        });
+        res.writeHead(302, { Location: dest, 'Cache-Control': 'no-store', 'Set-Cookie': `${stateCookie}=; ${cookieAttrs}; Max-Age=0`, ...SECURITY_HEADERS });
+        return res.end();
+      }
+      const session = resolveUserSession(parseCookies(req)[USER_COOKIE] || '');
+      if (session.error) {
+        if (action === 'connect/start') { res.writeHead(302, { Location: `/landing.html?oauth_error=${session.code === 'account_inactive' ? 'suspended' : 'signin_required'}` }); return res.end(); }
+        return sendJson(res, session.status, { ok: false, error: session.error, code: session.code });
+      }
+      const email = session.email;
+      if (action === 'connect/start' && req.method === 'GET') {
+        if (!checkRateLimit(req, res, 'social-connect', 30, 15 * 60_000)) return;
+        let start;
+        try { start = socialStartConnect(platform, email); } catch (err) {
+          res.writeHead(302, { Location: `/index.html?platform=${platform}&social_error=${err.code === 'not_configured' ? 'not_configured' : 'provider_error'}` }); return res.end();
+        }
+        res.writeHead(302, { Location: start.url, 'Cache-Control': 'no-store', 'Set-Cookie': `${stateCookie}=${start.state}; ${cookieAttrs}; Max-Age=${start.stateTtlSeconds}`, ...SECURITY_HEADERS });
+        return res.end();
+      }
+      if (action === 'disconnect' && req.method === 'POST') { socialDisconnect(platform, email); return sendJson(res, 200, { ok: true }); }
+      if (action === 'settings' && req.method === 'POST') {
+        const body = await readBody(req, 10_000);
+        return sendJson(res, 200, { ok: true, account: socialUpdateSettings(platform, email, { privacy: body.privacy }) });
+      }
+      if (action === 'analytics' && req.method === 'GET') {
+        if (!checkRateLimit(req, res, 'social-analytics', 240, 15 * 60_000)) return;
+        return sendJson(res, 200, { ok: true, analytics: await socialGetAnalytics(platform, email) });
+      }
+      if (pathname === '/api/social/accounts' && req.method === 'GET') return sendJson(res, 200, { ok: true, accounts: socialGetAccounts(email) });
+      if (pathname === '/api/social/posts' && req.method === 'GET') return sendJson(res, 200, { ok: true, posts: socialListPosts(email) });
+      if (pathname === '/api/social/posts' && req.method === 'POST') {
+        if (!checkRateLimit(req, res, 'social-post', 60, 15 * 60_000)) return;
+        const body = await readBody(req, 80e6); // one 50 MB video or up to 20 images, base64-encoded
+        if (body.__tooLarge) return sendJson(res, 413, { ok: false, error: 'Attachments are too large (videos up to 50 MB, images up to 8 MB).' });
+        if (!SOCIAL_PLATFORMS.includes(body.platform)) return sendJson(res, 400, { ok: false, error: 'Unknown platform.' });
+        const result = await socialCreatePost(email, {
+          platform: body.platform,
+          text: typeof body.text === 'string' ? body.text : '',
+          thread: Array.isArray(body.thread) ? body.thread.filter(t => typeof t === 'string') : [],
+          media: Array.isArray(body.media) ? body.media : [],
+          scheduledAt: body.scheduledAt || null
+        });
+        return sendJson(res, 200, { ok: true, ...result });
+      }
+      const cancelSocial = pathname.match(/^\/api\/social\/posts\/([0-9a-f-]{36})$/);
+      if (cancelSocial && req.method === 'DELETE') return sendJson(res, 200, { ok: true, ...socialCancelPost(email, cancelSocial[1]) });
+      return sendJson(res, 404, { ok: false, error: 'Not found.' });
+    } catch (err) {
+      return socialFail(err);
+    }
+  }
+
+  if (pathname.startsWith('/api/bluesky/')) {
+    const session = resolveUserSession(parseCookies(req)[USER_COOKIE] || '');
+    if (session.error) return sendJson(res, session.status, { ok: false, error: session.error, code: session.code });
+    const email = session.email;
+    const fail = (err) => {
+      if (err instanceof BlueskyError) return sendJson(res, err.status || 400, { ok: false, error: err.message, code: err.code });
+      throw err;
+    };
+    try {
+      if (pathname === '/api/bluesky/account' && req.method === 'GET') {
+        return sendJson(res, 200, { ok: true, account: bskyGetAccount(email) });
+      }
+      if (pathname === '/api/bluesky/connect' && req.method === 'POST') {
+        if (!checkRateLimit(req, res, 'bsky-connect', 10, 15 * 60_000)) return;
+        const body = await readBody(req, 10_000);
+        const account = await bskyConnect(email, body.identifier, body.appPassword);
+        return sendJson(res, 200, { ok: true, account });
+      }
+      if (pathname === '/api/bluesky/disconnect' && req.method === 'POST') {
+        bskyDisconnect(email);
+        return sendJson(res, 200, { ok: true });
+      }
+      if (pathname === '/api/bluesky/posts' && req.method === 'GET') {
+        return sendJson(res, 200, { ok: true, posts: bskyListPosts(email) });
+      }
+      if (pathname === '/api/bluesky/posts' && req.method === 'POST') {
+        if (!checkRateLimit(req, res, 'bsky-post', 60, 15 * 60_000)) return;
+        const body = await readBody(req, 6e6); // up to 4 images of 1 MB, base64-encoded
+        if (body.__tooLarge) return sendJson(res, 413, { ok: false, error: 'Images are too large (Bluesky allows 1 MB per image, 4 images max).' });
+        const result = await bskyCreatePost(email, {
+          text: typeof body.text === 'string' ? body.text : '',
+          images: Array.isArray(body.images) ? body.images : [],
+          scheduledAt: body.scheduledAt || null
+        });
+        return sendJson(res, 200, { ok: true, ...result });
+      }
+      const cancelMatch = pathname.match(/^\/api\/bluesky\/posts\/([0-9a-f-]{36})$/);
+      if (cancelMatch && req.method === 'DELETE') {
+        return sendJson(res, 200, { ok: true, ...bskyCancelPost(email, cancelMatch[1]) });
+      }
+      if (pathname === '/api/bluesky/analytics' && req.method === 'GET') {
+        if (!checkRateLimit(req, res, 'bsky-analytics', 120, 15 * 60_000)) return;
+        return sendJson(res, 200, { ok: true, analytics: await bskyGetAnalytics(email) });
+      }
+      return sendJson(res, 404, { ok: false, error: 'Not found.' });
+    } catch (err) {
+      return fail(err);
+    }
   }
 
   if (pathname === '/api/user/accounts' && req.method === 'GET') {
@@ -959,7 +1301,8 @@ async function handleRequest(req, res) {
 
   if (pathname === '/api/admin/state' && req.method === 'GET') {
     if (!requireAdminToken(req, res)) return;
-    const store = readStore();
+    // Social account sessions and users' queued posts are not admin data: leave them out.
+    const { bluesky: _bluesky, meta: _meta, social: _social, ...store } = readStore();
     return sendJson(res, 200, {
       ...store,
       customers: store.customers.map(sanitizeCustomer)
@@ -969,22 +1312,34 @@ async function handleRequest(req, res) {
   if (pathname === '/api/admin/sync' && req.method === 'POST') {
     if (!requireAdminToken(req, res)) return;
     const body = await readBody(req);
+    purgeOrphanIntegrations(); // so a customer added below can't inherit a deleted one's leftovers
     const store = readStore();
     if (Array.isArray(body.customers) && body.customers.length <= 5000) {
-      const existingById = new Map(store.customers.map(c => [c.id, c]));
-      store.customers = body.customers
-        .filter(c => c && typeof c === 'object' && c.email)
-        .map(c => {
-          // Credentials are server-owned: never accept passwords or OAuth links from the browser.
-          // (The browser's copy may hold client-side hashes; re-hashing those would lock users out.)
-          const { oauth: _ignoredOauth, password: _ignoredPassword, ...rest } = c;
-          const existing = existingById.get(c.id);
-          return {
-            ...rest,
-            password: existing?.password || '',
-            ...(existing?.oauth ? { oauth: existing.oauth } : {})
-          };
-        });
+      // Only explicitly named customers are deleted. A customer missing from the list is kept: the
+      // admin page's copy may be older than a sign-up that happened since it loaded.
+      const deleteIds = new Set(Array.isArray(body.deletedCustomerIds) ? body.deletedCustomerIds.map(String) : []);
+      const incoming = new Map(body.customers
+        .filter(c => c && typeof c === 'object' && c.id && c.email)
+        .map(c => [String(c.id), c]));
+      // Credentials, identity and session state are server-owned: never accept them from the browser.
+      // (The browser's copy may hold client-side hashes; re-hashing those would lock users out.
+      // An old sessionVersion would revive ended sessions; a changed email would re-point the account.)
+      const strip = ({ oauth: _o, password: _p, sessionVersion: _sv, emailVerified: _ev, email: _e, id: _id, ...rest }) => rest;
+      const existingEmails = new Set(store.customers.map(c => String(c.email || '').toLowerCase()));
+      const kept = store.customers.filter(c => !deleteIds.has(String(c.id))).map(existing => {
+        const c = incoming.get(String(existing.id));
+        if (!c) return existing;
+        const next = { ...existing, ...strip(c) };
+        // Suspending or closing an account ends its sessions; reactivating it needs a fresh sign-in.
+        if (!isInactiveCustomer(existing) && isInactiveCustomer(next)) next.sessionVersion = (Number(existing.sessionVersion) || 0) + 1;
+        return next;
+      });
+      const keptIds = new Set(store.customers.map(c => String(c.id)));
+      const added = [...incoming.values()]
+        .filter(c => !keptIds.has(String(c.id)) && !deleteIds.has(String(c.id)))
+        .map(c => ({ ...strip(c), id: String(c.id), email: String(c.email).trim().toLowerCase(), password: '', emailVerified: false, sessionVersion: 0 }))
+        .filter(c => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email) && !existingEmails.has(c.email));
+      store.customers = [...added, ...kept];
     }
     if (Array.isArray(body.tiers) && body.tiers.length > 0 && body.tiers.length <= 20) {
       store.tiers = body.tiers.filter(t => t && typeof t === 'object' && t.id && t.name);
@@ -993,6 +1348,7 @@ async function handleRequest(req, res) {
       store.emails = body.emails.filter(e => e && typeof e === 'object');
     }
     writeStore(store);
+    purgeOrphanIntegrations(); // deleted customers lose their social connections and queued posts
     return sendJson(res, 200, { ok: true });
   }
 
@@ -1037,6 +1393,13 @@ const server = http.createServer((req, res) => {
 });
 
 migrateLegacyPasswords();
+configureBluesky({ readStore, writeStore, dataDir: DATA_DIR, isProduction: IS_PRODUCTION, isUserActive });
+startBlueskyWorker();
+configureMeta({ readStore, writeStore, dataDir: DATA_DIR, isProduction: IS_PRODUCTION, publicUrl: PUBLIC_URL, isUserActive });
+startMetaWorker();
+configureSocial({ readStore, writeStore, dataDir: DATA_DIR, isProduction: IS_PRODUCTION, publicUrl: PUBLIC_URL, isUserActive });
+startSocialWorker();
+purgeOrphanIntegrations();
 
 server.listen(PORT, () => {
   console.log(`[SocialPulse Dev Server] Running at http://localhost:${PORT} (landing.html at /)`);

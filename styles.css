@@ -994,6 +994,16 @@ fieldset { border: none; padding: 0; margin: 0; }
   transform: translateY(-1px);
 }
 
+/* Composer buttons are disabled while a post is being sent */
+.btn-primary:disabled,
+.btn-secondary:disabled,
+.btn-success:disabled {
+  opacity: 0.6;
+  cursor: progress;
+  transform: none;
+}
+.btn-success[aria-busy="true"]:disabled { opacity: 0.85; }
+
 .btn-accent {
   display: inline-flex;
   align-items: center;
@@ -3939,6 +3949,24 @@ progress::-webkit-progress-value {
 }
 
 .toast-close:hover { color: var(--text-primary); }
+
+.toast-message { margin: 0; line-height: 1.45; }
+.toast-icon { width: 18px; height: 18px; flex-shrink: 0; margin-top: 1px; }
+.toast.success .toast-icon { color: var(--success); }
+.toast.error .toast-icon { color: var(--danger); }
+.toast.warning .toast-icon { color: var(--warning); }
+.toast.info .toast-icon { color: var(--info); }
+.toast-close { background: none; border: 0; padding: 2px; display: inline-flex; }
+.toast-close svg { width: 14px; height: 14px; }
+.toast { transition: opacity 200ms ease-in, transform 200ms ease-in; }
+.toast.is-leaving { opacity: 0; transform: translateX(16px); }
+@media (prefers-reduced-motion: reduce) {
+  .toast { animation: none; transition: opacity 150ms linear; }
+  .toast.is-leaving { transform: none; }
+}
+
+/* Spinning loader icon (used on buttons while work is in progress) */
+.animate-spin { animation: spin 0.8s linear infinite; }
 
 /* --------------------------------------------------------------------------
    24. UTILITY CLASSES
@@ -8099,4 +8127,60 @@ body.theme-light .ad-status-badge.status-active {
   text-decoration: none;
   font-size: 0.82rem;
   font-weight: 600;
+}
+
+/* ==========================================================================
+   Publishing overlay: spinner shown while a post is being sent to the networks
+   ========================================================================== */
+.publish-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 550; /* above modals (510), below toasts (600) */
+  display: grid;
+  place-items: center;
+  background: rgba(10, 14, 26, 0.55);
+  backdrop-filter: blur(2px);
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+}
+.publish-overlay.is-visible { opacity: 1; }
+.publish-overlay-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  max-width: 320px;
+  padding: 28px 32px;
+  border-radius: 16px;
+  background: var(--bg-glass-elevated);
+  border: 1px solid var(--border-glass-light);
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+  text-align: center;
+}
+.publish-spinner {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  /* a gradient ring: the conic gradient is masked to a 5px band */
+  background: conic-gradient(from 0deg, rgba(74, 144, 255, 0) 0deg, var(--accent-blue) 200deg, var(--accent-violet) 360deg);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 5px));
+          mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 5px));
+  animation: publish-spin 0.9s linear infinite;
+}
+@keyframes publish-spin { to { transform: rotate(360deg); } }
+.publish-overlay-title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.publish-overlay-hint {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+@media (prefers-reduced-motion: reduce) {
+  .publish-overlay { transition: none; }
+  .publish-spinner { animation-duration: 2.4s; }
 }

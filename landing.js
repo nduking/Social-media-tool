@@ -208,12 +208,14 @@
   }
 
   const OAUTH_ERROR_MESSAGES = {
+    signin_required: 'Sign in to your SocialPulse account first, then connect Facebook or Instagram.',
     not_configured: 'That sign-in option isn’t set up on this server yet. Please use email and password.',
     cancelled: 'Sign-in was cancelled. You can try again or use email and password.',
     invalid_state: 'Your sign-in session expired. Please try again.',
     provider_error: 'We couldn’t complete sign-in with that provider. Please try again.',
     account_exists: 'An account with this email already exists. Sign in with your email and password instead.',
-    suspended: 'This account is suspended. Please contact support.'
+    suspended: 'This account is suspended or closed. Please contact support.',
+    session_expired: 'You were signed out. Please sign in again.'
   };
 
   // Completes the redirect back from /api/auth/<provider>/callback.
@@ -221,6 +223,7 @@
     const params = new URLSearchParams(window.location.search);
     const success = params.get('oauth') === 'success';
     const errorCode = params.get('oauth_error');
+    const passwordRemoved = params.get('notice') === 'password_removed';
     if (!success && !errorCode) return;
     // Strip the OAuth params so a refresh doesn't repeat this.
     window.history.replaceState(null, '', window.location.pathname);
@@ -247,10 +250,15 @@
       show(res.error, true);
       return;
     }
-    show(`Authenticated as ${res.session.name}. Opening workspace...`, false);
+    if (passwordRemoved) {
+      // The account had a password set by someone who never confirmed this email address.
+      show(`Signed in as ${res.session.name}. For your security, the password that was set on this account before you verified your email has been removed and all other sessions were signed out. Keep signing in with Google. Opening workspace...`, false);
+    } else {
+      show(`Authenticated as ${res.session.name}. Opening workspace...`, false);
+    }
     setTimeout(() => {
       window.location.href = `index.html?plan=${encodeURIComponent(res.session.plan)}`;
-    }, 600);
+    }, passwordRemoved ? 6000 : 600);
   }
 
   let currentBilling = 'monthly';

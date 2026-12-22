@@ -8,7 +8,8 @@
     "start": "node src/index.js",
     "dev": "node --env-file-if-exists=.env dev-server.mjs",
     "verify:google": "node --env-file-if-exists=.env scripts/verify-google-oauth.mjs",
-    "migrate": "node src/migrate.js"
+    "migrate": "node src/migrate.js",
+    "tunnel": "node --env-file-if-exists=.env scripts/tunnel.mjs"
   },
   "dependencies": {
     "cors": "^2.8.5",

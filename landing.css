@@ -569,7 +569,7 @@ body.light-theme .lp-navbar {
 .lp-footer { padding: 48px 0; }
 .lp-footer-grid {
   display: grid;
-  grid-template-columns: 1.5fr 1fr 1fr 1fr;
+  grid-template-columns: 1.5fr 1fr 1fr 1fr 1fr;
   gap: 28px;
 }
 .lp-footer-copy { font-size: 0.84rem; color: var(--lp-text-sub); max-width: 280px; }
