@@ -2173,6 +2173,9 @@
                 <span class="badge" style="background:${pConfig.color}22;color:${pConfig.color};font-size:0.72rem;padding:2px 8px;border-radius:999px;">${escapeHtml(pConfig.name)}</span>
                 <span style="font-size:0.75rem;color:var(--text-muted);">${dateLabel}</span>
                 ${threadBadge}${firstCommentBadge}
+                ${p.bsky && p.bsky.url && /^https:\/\/bsky\.app\//.test(p.bsky.url) ? `<a href="${escapeHtml(p.bsky.url)}" target="_blank" rel="noopener noreferrer" class="thread-count-pill" style="margin-left:6px;background:rgba(32,139,254,0.14);color:#208bfe;">● Live · View on Bluesky ↗</a>` : ''}
+                ${p.meta && p.meta.url && /^https:\/\/(www\.)?(facebook|instagram)\.com\//.test(p.meta.url) ? `<a href="${escapeHtml(p.meta.url)}" target="_blank" rel="noopener noreferrer" class="thread-count-pill" style="margin-left:6px;background:${pConfig.color}22;color:${pConfig.color};">● Live · View on ${escapeHtml(pConfig.name)} ↗</a>` : ''}
+                ${p.social && p.social.url && SOCIAL_URL_PATTERNS[p.platform] && SOCIAL_URL_PATTERNS[p.platform].test(p.social.url) ? `<a href="${escapeHtml(p.social.url)}" target="_blank" rel="noopener noreferrer" class="thread-count-pill" style="margin-left:6px;background:${pConfig.color}22;color:${pConfig.color};">● Live · View on ${escapeHtml(pConfig.name)} ↗</a>` : ''}
               </div>
               <div style="font-size:0.86rem;color:var(--text-primary);word-break:break-word;">${escapeHtml(p.text || '')}</div>
             </div>
@@ -6986,6 +6989,9 @@
           <div class="account-item-meta">
             <span class="account-item-name">${escapeHtml(pConfig.name)}</span>
             <span class="account-item-handle">${escapeHtml(acc.handle)}</span>
+            ${acc.platform === 'bluesky' ? blueskyStatusLine() : ''}
+            ${acc.platform === 'facebook' || acc.platform === 'instagram' ? metaStatusLine(acc.platform) : ''}
+            ${SOCIAL_PLATFORMS.includes(acc.platform) ? socialStatusLine(acc.platform) : ''}
           </div>
           <button type="button" class="btn-disconnect-account" data-platform="${acc.platform}" title="Sign out / Disconnect ${escapeHtml(pConfig.name)}" aria-label="Disconnect ${escapeHtml(pConfig.name)}">
             <i data-lucide="log-out"></i>
@@ -6996,6 +7002,577 @@
 
     container.innerHTML = html;
     if (window.lucide && typeof lucide.createIcons === 'function') lucide.createIcons();
+  }
+
+  /* --------------------------------------------------------------------------
+     BLUESKY: real integration via the SocialPulse server (/api/bluesky/*).
+     The server holds the (encrypted) Bluesky session; the browser never sees tokens.
+     -------------------------------------------------------------------------- */
+  state.bluesky = { account: null, analytics: null, jobs: [], notified: {} };
+
+  async function bskyApi(path, options = {}) {
+    const res = await fetch(`/api/bluesky${path}`, {
+      credentials: 'same-origin',
+      ...options,
+      headers: { 'Content-Type': 'application/json', ...(options.headers || {}) }
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) {
+      const err = new Error(data.error || `Bluesky request failed (${res.status})`);
+      err.status = res.status;
+      err.code = data.code;
+      throw err;
+    }
+    return data;
+  }
+
+  function isBlueskyLive() {
+    const a = state.bluesky.account;
+    return !!(a && a.connected && !a.needsReconnect);
+  }
+
+  function blueskyStatusLine() {
+    const a = state.bluesky.account;
+    if (!a || !a.connected) return '<span class="account-item-handle" style="opacity:.75;">Demo only (not connected)</span>';
+    if (a.needsReconnect) return '<span class="account-item-handle" style="color:var(--warning, #f59e0b);">⚠ Reconnect needed</span>';
+    const an = state.bluesky.analytics;
+    return `<span class="account-item-handle" style="color:var(--success, #22c55e);">● Live${an ? ` · ${escapeHtml(formatNumber(an.followers))} followers` : ''}</span>`;
+  }
+
+  function persistConnectedAccounts() {
+    storage.set(STORAGE_KEYS.CONNECTED_ACCOUNTS, state.connectedAccounts);
+    const sess = window.SocialPulseAuth && window.SocialPulseAuth.getCustomerSession();
+    if (sess && sess.email) {
+      storage.set(`${STORAGE_KEYS.CONNECTED_ACCOUNTS}_${sess.email.toLowerCase()}`, state.connectedAccounts);
+      window.SocialPulseAuth.syncUserSocialAccounts(sess.email, state.connectedAccounts);
+    }
+  }
+
+  // Replace generated Bluesky history with the account's real recent posts and engagement.
+  function ingestBlueskyAnalytics(an) {
+    state.posts = state.posts.filter(p => !(p.platform === 'bluesky' && (p.status === 'published' && !p.bsky)));
+    state.dailyData = state.dailyData.filter(d => d.platform !== 'bluesky');
+    const known = new Set(state.posts.filter(p => p.bsky && p.bsky.uri).map(p => p.bsky.uri));
+    (an.recentPosts || []).forEach(rp => {
+      if (known.has(rp.uri)) {
+        const local = state.posts.find(p => p.bsky && p.bsky.uri === rp.uri);
+        if (local) local.engagement = { likes: rp.likes, comments: rp.replies, shares: rp.reposts + rp.quotes, reach: 0 };
+        return;
+      }
+      state.posts.push({
+        id: 'bsky-' + rp.uri.split('/').pop(),
+        platform: 'bluesky',
+        text: rp.text || '[Bluesky post]',
+        date: new Date(rp.createdAt || Date.now()),
+        status: 'published',
+        format: 'text',
+        media: [],
+        topics: [],
+        hashtags: [],
+        bsky: { uri: rp.uri, url: rp.url, live: true },
+        engagement: { likes: rp.likes, comments: rp.replies, shares: rp.reposts + rp.quotes, reach: 0 }
+      });
+    });
+  }
+
+  // Pull account, scheduled-post status and stats from the server and reconcile local state.
+  async function syncBluesky({ withAnalytics = true, quiet = true } = {}) {
+    let accountRes;
+    try {
+      accountRes = await bskyApi('/account');
+    } catch (err) {
+      state.bluesky.account = null; // not signed in (e.g. demo mode) or server unavailable
+      return;
+    }
+    const account = accountRes.account;
+    state.bluesky.account = account;
+    const existing = (state.connectedAccounts || []).find(a => a.platform === 'bluesky');
+    if (account.connected) {
+      const handle = '@' + account.handle;
+      if (!existing || existing.handle !== handle) {
+        state.connectedAccounts = (state.connectedAccounts || []).filter(a => a.platform !== 'bluesky');
+        state.connectedAccounts.push({ platform: 'bluesky', handle, username: account.handle, hasCredentials: true, connectedAt: account.connectedAt, syncDepthDays: 0, active: true });
+        persistConnectedAccounts();
+      }
+    }
+
+    // Scheduled / published post status
+    try {
+      const { posts } = await bskyApi('/posts');
+      state.bluesky.jobs = posts;
+      posts.forEach(job => {
+        const local = state.posts.find(p => p.bsky && p.bsky.jobId === job.id);
+        if (!local) return;
+        if (job.status === 'published' && local.status !== 'published') {
+          local.status = 'published';
+          local.date = new Date(job.publishedAt || Date.now());
+          local.bsky = { ...local.bsky, uri: job.uri, url: job.url };
+          if (!state.bluesky.notified[job.id]) { state.bluesky.notified[job.id] = true; showToast('Scheduled Bluesky post published.', 'success'); }
+        } else if ((job.status === 'failed' || job.status === 'cancelled') && local.status === 'scheduled') {
+          local.status = 'draft';
+          local.bsky = { ...local.bsky, error: job.error || job.status };
+          if (!state.bluesky.notified[job.id]) { state.bluesky.notified[job.id] = true; showToast(`Bluesky post ${job.status}: ${job.error || 'moved to drafts'}`, 'error'); }
+        }
+      });
+      storage.set(STORAGE_KEYS.USER_POSTS, state.posts.filter(p => p.id.length === 36));
+    } catch { /* keep previous status */ }
+
+    if (withAnalytics && isBlueskyLive()) {
+      try {
+        const { analytics } = await bskyApi('/analytics');
+        state.bluesky.analytics = analytics;
+        ingestBlueskyAnalytics(analytics);
+      } catch (err) {
+        if (!quiet) showToast(err.message, 'warning');
+      }
+    }
+    renderConnectedAccountsList();
+    if (state.currentView === 'composer') renderComposer();
+    if (state.currentView === 'dashboard') renderDashboard();
+  }
+
+  // Connect form handler for Bluesky (replaces the simulated flow for this platform).
+  async function connectBlueskyFromForm() {
+    const handle = ($('#auth-input-username') || {}).value || '';
+    const appPassword = ($('#auth-input-password') || {}).value || '';
+    const btn = $('#btn-confirm-connect');
+    if (btn) btn.disabled = true;
+    try {
+      const { account } = await bskyApi('/connect', { method: 'POST', body: JSON.stringify({ identifier: handle, appPassword }) });
+      const pwd = $('#auth-input-password');
+      if (pwd) pwd.value = ''; // don't leave the app password in the DOM
+      state.bluesky.account = account;
+      // Drop any generated demo history for Bluesky; real data replaces it.
+      state.posts = state.posts.filter(p => !(p.platform === 'bluesky' && !p.bsky));
+      state.dailyData = state.dailyData.filter(d => d.platform !== 'bluesky');
+      state.connectedAccounts = (state.connectedAccounts || []).filter(a => a.platform !== 'bluesky');
+      state.connectedAccounts.push({ platform: 'bluesky', handle: '@' + account.handle, username: account.handle, hasCredentials: true, connectedAt: account.connectedAt, syncDepthDays: 0, active: true });
+      persistConnectedAccounts();
+      const authFlow = $('#connect-auth-flow');
+      if (authFlow) authFlow.classList.add('hidden');
+      activeConnectingPlatform = null;
+      closeConnectAccountModal();
+      renderConnectPlatformsList();
+      showToast(`Connected Bluesky as @${account.handle}. Posts to Bluesky are now published for real.`, 'success');
+      await syncBluesky({ quiet: false });
+    } catch (err) {
+      if (err.status === 401 && /sign in/i.test(err.message)) {
+        showToast('Sign in to your SocialPulse account to connect Bluesky (not available in demo mode).', 'warning');
+      } else {
+        showToast(err.message, 'error');
+      }
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  // The connect form is shared by all platforms. For Bluesky it asks for a handle and an *app
+  // password* (with a link to create one) and hides fields Bluesky doesn't use.
+  function configureAuthFormForPlatform(platformKey) {
+    const isBsky = platformKey === 'bluesky';
+    const userLabel = document.querySelector('label[for="auth-input-username"]');
+    const pwdLabel = document.querySelector('label[for="auth-input-password"]');
+    const userInput = $('#auth-input-username');
+    const pwdInput = $('#auth-input-password');
+    [userLabel, pwdLabel, userInput, pwdInput].forEach(el => {
+      if (el && el.dataset.defaultText === undefined) {
+        el.dataset.defaultText = el.tagName === 'LABEL' ? el.textContent : (el.placeholder || '');
+      }
+    });
+    if (userLabel) userLabel.textContent = isBsky ? 'Bluesky handle' : userLabel.dataset.defaultText;
+    if (pwdLabel) pwdLabel.textContent = isBsky ? 'App password (not your main password)' : pwdLabel.dataset.defaultText;
+    if (userInput) userInput.placeholder = isBsky ? 'yourname.bsky.social' : userInput.dataset.defaultText;
+    if (pwdInput) {
+      pwdInput.placeholder = isBsky ? 'xxxx-xxxx-xxxx-xxxx' : pwdInput.dataset.defaultText;
+      pwdInput.autocomplete = isBsky ? 'off' : 'current-password';
+    }
+    ['#auth-input-handle', '#auth-select-history'].forEach(sel => {
+      const group = $(sel) && $(sel).closest('.form-group');
+      if (group) group.style.display = isBsky ? 'none' : '';
+    });
+    let help = $('#auth-bsky-help');
+    if (isBsky && !help && pwdInput) {
+      help = document.createElement('p');
+      help.id = 'auth-bsky-help';
+      help.className = 'form-hint';
+      help.style.cssText = 'font-size:0.78rem;color:var(--text-muted);margin-top:6px;';
+      help.innerHTML = 'Create one in Bluesky under <strong>Settings → Privacy and security → App passwords</strong> ' +
+        '(<a href="https://bsky.app/settings/app-passwords" target="_blank" rel="noopener noreferrer">open</a>). ' +
+        'SocialPulse uses it once to sign in and never stores it; you can revoke it in Bluesky at any time.';
+      const group = pwdInput.closest('.form-group') || pwdInput.parentElement;
+      group.appendChild(help);
+    }
+    if (help) help.style.display = isBsky ? '' : 'none';
+  }
+
+  // Sends a composer post to Bluesky (now or scheduled). Returns the bsky metadata for the local post.
+  async function sendPostToBluesky(text, media, statusType, postDate) {
+    const images = (media || []).filter(m => m.type !== 'video' && /^data:image\//.test(m.dataUrl || '')).slice(0, 4)
+      .map(m => ({ dataUrl: m.dataUrl, alt: m.name || '' }));
+    const body = { text, images, scheduledAt: statusType === 'scheduled' ? postDate.toISOString() : null };
+    const res = await bskyApi('/posts', { method: 'POST', body: JSON.stringify(body) });
+    return res.status === 'published' ? { uri: res.uri, url: res.url, live: true } : { jobId: res.id, live: true };
+  }
+
+  /* --------------------------------------------------------------------------
+     META (Facebook Pages + Instagram): real integration via /api/meta/*.
+     One Meta connection covers both platforms. Tokens stay on the server.
+     -------------------------------------------------------------------------- */
+  state.meta = { account: null, configured: false, analytics: null, notified: {} };
+  const META_PLATFORMS = ['facebook', 'instagram'];
+
+  async function metaApi(path, options = {}) {
+    const res = await fetch(`/api/meta${path}`, {
+      credentials: 'same-origin',
+      ...options,
+      headers: { 'Content-Type': 'application/json', ...(options.headers || {}) }
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) {
+      const err = new Error(data.error || `Meta request failed (${res.status})`);
+      err.status = res.status;
+      err.code = data.code;
+      err.configured = data.configured;
+      throw err;
+    }
+    return data;
+  }
+
+  function isMetaLive(platform) {
+    const a = state.meta.account;
+    if (!a || !a.connected || a.needsReconnect) return false;
+    return platform === 'instagram' ? !!a.instagram : !!a.facebookPage;
+  }
+
+  function metaStatusLine(platform) {
+    const a = state.meta.account;
+    if (!a || !a.connected) return '<span class="account-item-handle" style="opacity:.75;">Demo only (not connected)</span>';
+    if (a.needsReconnect) return '<span class="account-item-handle" style="color:var(--warning, #f59e0b);">⚠ Reconnect needed</span>';
+    const an = state.meta.analytics && state.meta.analytics[platform];
+    const followers = an ? ` · ${escapeHtml(formatNumber(an.followers))} followers` : '';
+    let picker = '';
+    if (platform === 'facebook' && a.pages.length > 1) {
+      picker = `<select class="meta-target-select" data-meta-target="page" aria-label="Facebook Page to post to" style="max-width:150px;font-size:0.72rem;margin-top:2px;">
+        ${a.pages.map(p => `<option value="${escapeHtml(p.id)}" ${a.facebookPage && a.facebookPage.id === p.id ? 'selected' : ''}>${escapeHtml(p.name)}</option>`).join('')}
+      </select>`;
+    }
+    const igPages = a.pages.filter(p => p.instagram);
+    if (platform === 'instagram' && igPages.length > 1) {
+      picker = `<select class="meta-target-select" data-meta-target="ig" aria-label="Instagram account to post to" style="max-width:150px;font-size:0.72rem;margin-top:2px;">
+        ${igPages.map(p => `<option value="${escapeHtml(p.id)}" ${a.instagram && a.instagram.pageId === p.id ? 'selected' : ''}>@${escapeHtml(p.instagram.username)}</option>`).join('')}
+      </select>`;
+    }
+    return `<span class="account-item-handle" style="color:var(--success, #22c55e);">● Live${followers}</span>${picker}`;
+  }
+
+  function ingestMetaAnalytics(an) {
+    for (const platform of META_PLATFORMS) {
+      const data = an[platform];
+      if (!data) continue;
+      state.posts = state.posts.filter(p => !(p.platform === platform && p.status === 'published' && !p.meta));
+      state.dailyData = state.dailyData.filter(d => d.platform !== platform);
+      const known = new Set(state.posts.filter(p => p.meta && p.meta.remoteId).map(p => p.meta.remoteId));
+      (data.recentPosts || []).forEach(rp => {
+        const engagement = platform === 'facebook'
+          ? { likes: rp.reactions, comments: rp.comments, shares: rp.shares, reach: 0 }
+          : { likes: rp.likes, comments: rp.comments, shares: 0, reach: 0 };
+        if (known.has(rp.id)) {
+          const local = state.posts.find(p => p.meta && p.meta.remoteId === rp.id);
+          if (local) local.engagement = engagement;
+          return;
+        }
+        state.posts.push({
+          id: `${platform}-${rp.id}`,
+          platform,
+          text: rp.text || (platform === 'instagram' ? '[Instagram post]' : '[Facebook post]'),
+          date: new Date(rp.createdAt || Date.now()),
+          status: 'published',
+          format: platform === 'instagram' ? 'image' : 'text',
+          media: [], topics: [], hashtags: [],
+          meta: { remoteId: rp.id, url: rp.url, live: true },
+          engagement
+        });
+      });
+    }
+  }
+
+  async function syncMeta({ withAnalytics = true, quiet = true } = {}) {
+    let account;
+    try {
+      account = (await metaApi('/account')).account;
+    } catch (err) {
+      state.meta.account = null;
+      state.meta.configured = !!err.configured;
+      return;
+    }
+    state.meta.account = account;
+    state.meta.configured = !!account.configured;
+    if (account.connected) {
+      let changed = false;
+      const upsert = (platform, handle) => {
+        const existing = (state.connectedAccounts || []).find(a => a.platform === platform);
+        if (existing && existing.handle === handle) return;
+        state.connectedAccounts = (state.connectedAccounts || []).filter(a => a.platform !== platform);
+        state.connectedAccounts.push({ platform, handle, username: handle, hasCredentials: true, connectedAt: account.connectedAt, syncDepthDays: 0, active: true });
+        changed = true;
+      };
+      if (account.facebookPage) upsert('facebook', account.facebookPage.name);
+      if (account.instagram) upsert('instagram', '@' + account.instagram.username);
+      if (changed) persistConnectedAccounts();
+    }
+    try {
+      const { posts } = await metaApi('/posts');
+      posts.forEach(job => {
+        const local = state.posts.find(p => p.meta && p.meta.jobId === job.id);
+        if (!local) return;
+        const name = job.platform === 'instagram' ? 'Instagram' : 'Facebook';
+        if (job.status === 'published' && local.status !== 'published') {
+          local.status = 'published';
+          local.date = new Date(job.publishedAt || Date.now());
+          local.meta = { ...local.meta, remoteId: job.remoteId, url: job.url };
+          if (!state.meta.notified[job.id]) { state.meta.notified[job.id] = true; showToast(`Scheduled ${name} post published.`, 'success'); }
+        } else if ((job.status === 'failed' || job.status === 'cancelled') && local.status === 'scheduled') {
+          local.status = 'draft';
+          local.meta = { ...local.meta, error: job.error || job.status };
+          if (!state.meta.notified[job.id]) { state.meta.notified[job.id] = true; showToast(`${name} post ${job.status}: ${job.error || 'moved to drafts'}`, 'error'); }
+        }
+      });
+      storage.set(STORAGE_KEYS.USER_POSTS, state.posts.filter(p => p.id.length === 36));
+    } catch { /* keep previous */ }
+    if (withAnalytics && account.connected && !account.needsReconnect) {
+      try {
+        state.meta.analytics = (await metaApi('/analytics')).analytics;
+        ingestMetaAnalytics(state.meta.analytics);
+      } catch (err) {
+        if (!quiet) showToast(err.message, 'warning');
+      }
+    }
+    renderConnectedAccountsList();
+    if (state.currentView === 'composer') renderComposer();
+    if (state.currentView === 'dashboard') renderDashboard();
+  }
+
+  // Facebook/Instagram connect = redirect to Facebook Login (the server handles the OAuth callback).
+  function startMetaConnect() {
+    window.location.href = '/api/meta/connect/start';
+  }
+
+  const META_ERROR_MESSAGES = {
+    cancelled: 'Facebook connection was cancelled.',
+    invalid_state: 'The Facebook connection expired. Please try again.',
+    no_pages: 'No Facebook Pages were shared. Choose at least one Page (and its Instagram account) when connecting.',
+    permissions: 'Facebook did not grant the permissions needed to post. Reconnect and allow all requested permissions.',
+    not_configured: 'Facebook/Instagram is not configured on this server yet (META_APP_ID / META_APP_SECRET).',
+    provider_error: 'Facebook connection failed. Please try again.'
+  };
+
+  function handleMetaReturnParams() {
+    const params = new URLSearchParams(window.location.search);
+    const ok = params.get('meta') === 'connected';
+    const errCode = params.get('meta_error');
+    if (!ok && !errCode) return;
+    params.delete('meta');
+    params.delete('meta_error');
+    const qs = params.toString();
+    window.history.replaceState(null, '', window.location.pathname + (qs ? `?${qs}` : '') + window.location.hash);
+    if (ok) {
+      // Generated demo history for these platforms is replaced by real data.
+      state.posts = state.posts.filter(p => !(META_PLATFORMS.includes(p.platform) && !p.meta));
+      state.dailyData = state.dailyData.filter(d => !META_PLATFORMS.includes(d.platform));
+      showToast('Facebook/Instagram connected. Posts to these platforms are now published for real.', 'success');
+      syncMeta({ quiet: false });
+    } else {
+      showToast(META_ERROR_MESSAGES[errCode] || META_ERROR_MESSAGES.provider_error, 'error');
+    }
+  }
+
+  async function sendPostToMeta(platform, text, media, statusType, postDate) {
+    const images = (media || []).filter(m => m.type !== 'video' && /^data:image\//.test(m.dataUrl || '')).slice(0, 10)
+      .map(m => ({ dataUrl: m.dataUrl, alt: m.name || '' }));
+    const body = { platform, text, images, scheduledAt: statusType === 'scheduled' ? postDate.toISOString() : null };
+    const res = await metaApi('/posts', { method: 'POST', body: JSON.stringify(body) });
+    return res.status === 'published' ? { remoteId: res.id, url: res.url, live: true } : { jobId: res.id, live: true };
+  }
+
+  /* --------------------------------------------------------------------------
+     LINKEDIN, X, TIKTOK, YOUTUBE: real integrations via /api/social/* (OAuth 2.0).
+     Tokens stay on the server; the browser only sees connection status and results.
+     -------------------------------------------------------------------------- */
+  state.social = { accounts: {}, analytics: {}, notified: {} };
+  const SOCIAL_PLATFORMS = ['linkedin', 'twitter', 'tiktok', 'youtube'];
+  const SOCIAL_VIDEO_ONLY = ['tiktok', 'youtube'];
+  const SOCIAL_URL_PATTERNS = {
+    linkedin: /^https:\/\/www\.linkedin\.com\//,
+    twitter: /^https:\/\/(x|twitter)\.com\//,
+    tiktok: /^https:\/\/(www\.)?tiktok\.com\//,
+    youtube: /^https:\/\/(www\.)?youtube\.com\//
+  };
+  const SOCIAL_PRIVACY_LABELS = {
+    SELF_ONLY: 'Only me', MUTUAL_FOLLOW_FRIENDS: 'Friends', FOLLOWER_OF_CREATOR: 'Followers', PUBLIC_TO_EVERYONE: 'Everyone',
+    public: 'Public', unlisted: 'Unlisted', private: 'Private'
+  };
+  const socialName = (p) => (PLATFORMS[p] ? PLATFORMS[p].name : p);
+
+  async function socialApi(path, options = {}) {
+    const res = await fetch(`/api/social${path}`, {
+      credentials: 'same-origin',
+      ...options,
+      headers: { 'Content-Type': 'application/json', ...(options.headers || {}) }
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) {
+      const err = new Error(data.error || `Request failed (${res.status})`);
+      err.status = res.status;
+      err.code = data.code;
+      throw err;
+    }
+    return data;
+  }
+
+  function isSocialLive(platform) {
+    const a = state.social.accounts[platform];
+    return !!(a && a.connected && !a.needsReconnect);
+  }
+
+  function socialStatusLine(platform) {
+    const a = state.social.accounts[platform];
+    if (!a || !a.connected) return '<span class="account-item-handle" style="opacity:.75;">Demo only (not connected)</span>';
+    if (a.needsReconnect) return '<span class="account-item-handle" style="color:var(--warning, #f59e0b);">⚠ Reconnect needed</span>';
+    const an = state.social.analytics[platform];
+    const followers = an && an.followers != null ? ` · ${escapeHtml(formatNumber(an.followers))} ${platform === 'youtube' ? 'subscribers' : 'followers'}` : '';
+    let picker = '';
+    if (Array.isArray(a.privacyOptions)) {
+      const current = (a.settings && a.settings.privacy) || a.privacyOptions[0];
+      picker = `<select class="social-privacy-select" data-social-platform="${platform}" aria-label="${escapeHtml(socialName(platform))} post visibility" style="max-width:150px;font-size:0.72rem;margin-top:2px;">
+        ${a.privacyOptions.map(o => `<option value="${escapeHtml(o)}" ${o === current ? 'selected' : ''}>Visibility: ${escapeHtml(SOCIAL_PRIVACY_LABELS[o] || o)}</option>`).join('')}
+      </select>`;
+    }
+    return `<span class="account-item-handle" style="color:var(--success, #22c55e);">● Live${followers}</span>${picker}`;
+  }
+
+  function ingestSocialAnalytics(platform, data) {
+    if (!data || !Array.isArray(data.recentPosts) || !data.recentPosts.length) return;
+    state.posts = state.posts.filter(p => !(p.platform === platform && p.status === 'published' && !p.social));
+    state.dailyData = state.dailyData.filter(d => d.platform !== platform);
+    const known = new Set(state.posts.filter(p => p.social && p.social.remoteId).map(p => p.social.remoteId));
+    data.recentPosts.forEach(rp => {
+      const engagement = { likes: rp.likes || 0, comments: rp.comments || 0, shares: rp.shares || 0, reach: rp.views || 0 };
+      if (known.has(rp.id)) {
+        const local = state.posts.find(p => p.social && p.social.remoteId === rp.id);
+        if (local) local.engagement = engagement;
+        return;
+      }
+      state.posts.push({
+        id: `${platform}-${rp.id}`,
+        platform,
+        text: rp.text || `[${socialName(platform)} post]`,
+        date: new Date(rp.createdAt || Date.now()),
+        status: 'published',
+        format: SOCIAL_VIDEO_ONLY.includes(platform) ? 'video' : 'text',
+        media: [], topics: [], hashtags: [],
+        social: { remoteId: rp.id, url: rp.url, live: true },
+        engagement
+      });
+    });
+  }
+
+  async function syncSocial({ withAnalytics = true, quiet = true } = {}) {
+    let accounts;
+    try {
+      accounts = (await socialApi('/accounts')).accounts;
+    } catch {
+      state.social.accounts = {};
+      return;
+    }
+    state.social.accounts = accounts;
+    let changed = false;
+    for (const platform of SOCIAL_PLATFORMS) {
+      const a = accounts[platform];
+      if (!a || !a.connected) continue;
+      const handle = a.handle || a.name || socialName(platform);
+      const existing = (state.connectedAccounts || []).find(c => c.platform === platform);
+      if (existing && existing.handle === handle) continue;
+      state.connectedAccounts = (state.connectedAccounts || []).filter(c => c.platform !== platform);
+      state.connectedAccounts.push({ platform, handle, username: handle, hasCredentials: true, connectedAt: a.connectedAt, syncDepthDays: 0, active: true });
+      changed = true;
+    }
+    if (changed) persistConnectedAccounts();
+    try {
+      const { posts } = await socialApi('/posts');
+      posts.forEach(job => {
+        const local = state.posts.find(p => p.social && p.social.jobId === job.id);
+        if (!local) return;
+        const name = socialName(job.platform);
+        if (job.status === 'published' && local.status !== 'published') {
+          local.status = 'published';
+          local.date = new Date(job.publishedAt || Date.now());
+          local.social = { ...local.social, remoteId: job.remoteId, url: job.url };
+          if (!state.social.notified[job.id]) { state.social.notified[job.id] = true; showToast(`Scheduled ${name} post published.${job.warning ? ` ${job.warning}` : ''}`, 'success'); }
+        } else if ((job.status === 'failed' || job.status === 'cancelled') && local.status === 'scheduled') {
+          local.status = 'draft';
+          local.social = { ...local.social, error: job.error || job.status };
+          if (!state.social.notified[job.id]) { state.social.notified[job.id] = true; showToast(`${name} post ${job.status}: ${job.error || 'moved to drafts'}`, 'error'); }
+        }
+      });
+      storage.set(STORAGE_KEYS.USER_POSTS, state.posts.filter(p => p.id.length === 36));
+    } catch { /* keep previous */ }
+    if (withAnalytics) {
+      for (const platform of SOCIAL_PLATFORMS.filter(isSocialLive)) {
+        try {
+          state.social.analytics[platform] = (await socialApi(`/${platform}/analytics`)).analytics;
+          ingestSocialAnalytics(platform, state.social.analytics[platform]);
+        } catch (err) {
+          if (err.code === 'reconnect') state.social.accounts[platform] = { ...state.social.accounts[platform], needsReconnect: true };
+          if (!quiet) showToast(err.message, 'warning');
+        }
+      }
+    }
+    renderConnectedAccountsList();
+    if (state.currentView === 'composer') renderComposer();
+    if (state.currentView === 'dashboard') renderDashboard();
+  }
+
+  function startSocialConnect(platform) {
+    window.location.href = `/api/social/${encodeURIComponent(platform)}/connect/start`;
+  }
+
+  function socialErrorMessage(platform, code) {
+    const name = socialName(platform);
+    return ({
+      cancelled: `${name} connection was cancelled.`,
+      invalid_state: `The ${name} connection expired. Please try again.`,
+      permissions: `${name} did not grant posting permission. Reconnect and allow all requested permissions.`,
+      no_channel: 'This Google account has no YouTube channel. Create one on YouTube, then connect again.',
+      not_configured: `${name} is not configured on this server yet (see server/.env.example).`
+    })[code] || `${name} connection failed. Please try again.`;
+  }
+
+  function handleSocialReturnParams() {
+    const params = new URLSearchParams(window.location.search);
+    const platform = params.get('platform');
+    const ok = params.get('social') === 'connected';
+    const errCode = params.get('social_error');
+    if (!SOCIAL_PLATFORMS.includes(platform) || (!ok && !errCode)) return;
+    ['platform', 'social', 'social_error'].forEach(k => params.delete(k));
+    const qs = params.toString();
+    window.history.replaceState(null, '', window.location.pathname + (qs ? `?${qs}` : '') + window.location.hash);
+    if (ok) {
+      // Generated demo history for this platform is replaced by real data.
+      state.posts = state.posts.filter(p => !(p.platform === platform && !p.social));
+      state.dailyData = state.dailyData.filter(d => d.platform !== platform);
+      showToast(`${socialName(platform)} connected. Posts to ${socialName(platform)} are now published for real.`, 'success');
+      syncSocial({ quiet: false });
+    } else {
+      showToast(socialErrorMessage(platform, errCode), 'error');
+    }
+  }
+
+  async function sendPostToSocial(platform, text, media, statusType, postDate, thread) {
+    const files = (media || []).filter(m => /^data:(image|video)\//.test(m.dataUrl || '')).map(m => ({ dataUrl: m.dataUrl }));
+    const body = { platform, text, media: files, thread: platform === 'twitter' ? (thread || []) : [], scheduledAt: statusType === 'scheduled' ? postDate.toISOString() : null };
+    const res = await socialApi('/posts', { method: 'POST', body: JSON.stringify(body) });
+    if (res.warning) showToast(`${socialName(platform)}: ${res.warning}`, 'warning');
+    return res.status === 'published' ? { remoteId: res.id, url: res.url, live: true } : { jobId: res.id, live: true };
   }
 
   /**
@@ -7097,6 +7674,17 @@
     const pConfig = PLATFORMS[platformKey];
     if (!pConfig) return;
 
+    // Facebook/Instagram are real when the server has a Meta app configured: go to Facebook Login.
+    if (META_PLATFORMS.includes(platformKey) && state.meta.configured) {
+      startMetaConnect();
+      return;
+    }
+    // LinkedIn / X / TikTok / YouTube: real OAuth sign-in when the server has that app configured.
+    if (SOCIAL_PLATFORMS.includes(platformKey) && state.social.accounts[platformKey] && state.social.accounts[platformKey].configured) {
+      startSocialConnect(platformKey);
+      return;
+    }
+
     activeConnectingPlatform = platformKey;
     const authFlow = $('#connect-auth-flow');
     if (!authFlow) return;
@@ -7146,6 +7734,9 @@
     const actionsRow = $('#auth-actions-row');
     if (actionsRow) actionsRow.classList.remove('hidden');
 
+    configureAuthFormForPlatform(platformKey);
+    if (platformKey === 'bluesky' && usernameInput) usernameInput.focus();
+
     if (window.lucide && typeof lucide.createIcons === 'function') lucide.createIcons();
   }
 
@@ -7154,6 +7745,11 @@
    */
   function executeConnectAccountWithHistoricalSync() {
     if (!activeConnectingPlatform) return;
+    // Bluesky is a real integration: sign in through the server instead of the simulated sync.
+    if (activeConnectingPlatform === 'bluesky') {
+      connectBlueskyFromForm();
+      return;
+    }
     const pKey = activeConnectingPlatform;
     const pConfig = PLATFORMS[pKey];
 
@@ -7279,6 +7875,36 @@
   function disconnectSocialAccount(platformKey) {
     const pConfig = PLATFORMS[platformKey];
     const pName = pConfig ? pConfig.name : platformKey;
+
+    // Facebook/Instagram share one Meta connection: disconnecting either ends both.
+    if (META_PLATFORMS.includes(platformKey) && state.meta.account && state.meta.account.connected) {
+      metaApi('/disconnect', { method: 'POST' })
+        .then(() => { state.meta.account = { connected: false, configured: state.meta.configured }; state.meta.analytics = null; renderConnectedAccountsList(); })
+        .catch(err => showToast(`Couldn't disconnect Facebook/Instagram on the server: ${err.message}`, 'error'));
+      const other = platformKey === 'facebook' ? 'instagram' : 'facebook';
+      state.connectedAccounts = (state.connectedAccounts || []).filter(a => a.platform !== other);
+      state.posts = state.posts.filter(p => p.platform !== other);
+      state.dailyData = state.dailyData.filter(d => d.platform !== other);
+      showToast('Facebook and Instagram share one Meta connection, so both were disconnected.', 'info');
+    }
+
+    // LinkedIn / X / TikTok / YouTube: end the real connection (revokes access, cancels pending posts).
+    if (SOCIAL_PLATFORMS.includes(platformKey) && state.social.accounts[platformKey] && state.social.accounts[platformKey].connected) {
+      socialApi(`/${platformKey}/disconnect`, { method: 'POST' })
+        .then(() => {
+          state.social.accounts[platformKey] = { connected: false, configured: state.social.accounts[platformKey].configured };
+          delete state.social.analytics[platformKey];
+          renderConnectedAccountsList();
+        })
+        .catch(err => showToast(`Couldn't disconnect ${pName} on the server: ${err.message}`, 'error'));
+    }
+
+    // Bluesky: also end the real connection on the server (cancels its pending scheduled posts).
+    if (platformKey === 'bluesky' && state.bluesky.account && state.bluesky.account.connected) {
+      bskyApi('/disconnect', { method: 'POST' })
+        .then(() => { state.bluesky.account = { connected: false }; state.bluesky.analytics = null; renderConnectedAccountsList(); })
+        .catch(err => showToast(`Couldn't disconnect Bluesky on the server: ${err.message}`, 'error'));
+    }
 
     // 1. Remove from state.connectedAccounts
     state.connectedAccounts = (state.connectedAccounts || []).filter(a => a.platform !== platformKey);
@@ -9997,31 +10623,30 @@
    * @param {'success'|'error'|'info'|'warning'} type - Tone
    * @param {number} duration - Auto-dismiss timeout (ms)
    */
-  function showToast(message, type = 'info', duration = 3000) {
+  // Errors and warnings stay up long enough to read; returns a function that dismisses the toast early.
+  const TOAST_DURATIONS = { error: 12000, warning: 8000, success: 5000, info: 3000 };
+  function showToast(message, type = 'info', duration) {
+    if (!duration) duration = TOAST_DURATIONS[type] || 3000;
     let container = $('#toast-container');
     if (!container) {
       container = document.createElement('div');
       container.id = 'toast-container';
-      container.className = 'fixed top-5 right-5 z-50 flex flex-col gap-2.5 max-w-sm pointer-events-none';
+      container.className = 'toast-container';
+      container.setAttribute('role', 'status');
+      container.setAttribute('aria-live', 'polite');
       document.body.appendChild(container);
     }
 
-    const typeConfig = {
-      success: { border: 'border-emerald-500/40', text: 'text-emerald-400', icon: 'check-circle' },
-      error: { border: 'border-rose-500/40', text: 'text-rose-400', icon: 'alert-circle' },
-      warning: { border: 'border-amber-500/40', text: 'text-amber-400', icon: 'alert-triangle' },
-      info: { border: 'border-blue-500/40', text: 'text-blue-400', icon: 'info' }
-    };
-
-    const cfg = typeConfig[type] || typeConfig.info;
+    const icons = { success: 'check-circle', error: 'alert-circle', warning: 'alert-triangle', info: 'info' };
+    const kind = icons[type] ? type : 'info';
 
     const toast = document.createElement('div');
-    toast.className = `toast-item pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl bg-slate-900/95 backdrop-blur-md border ${cfg.border} shadow-2xl transition-all duration-300 transform translate-x-12 opacity-0`;
+    toast.className = `toast toast-item ${kind}`;
     toast.innerHTML = `
-      <i data-lucide="${cfg.icon}" class="w-5 h-5 ${cfg.text} flex-shrink-0"></i>
-      <p class="text-xs font-medium text-slate-100 flex-1 leading-snug">${escapeHtml(message)}</p>
-      <button class="toast-close p-1 text-slate-400 hover:text-white transition-colors">
-        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+      <i data-lucide="${icons[kind]}" class="toast-icon" aria-hidden="true"></i>
+      <p class="toast-message">${escapeHtml(message)}</p>
+      <button type="button" class="toast-close" aria-label="Dismiss notification">
+        <i data-lucide="x" aria-hidden="true"></i>
       </button>
     `;
 
@@ -10031,23 +10656,21 @@
       lucide.createIcons();
     }
 
-    // Trigger slide-in animation
-    requestAnimationFrame(() => {
-      toast.classList.remove('translate-x-12', 'opacity-0');
-      toast.classList.add('translate-x-0', 'opacity-100');
-    });
-
+    let gone = false;
     const dismiss = () => {
-      toast.classList.add('translate-x-12', 'opacity-0');
+      if (gone) return;
+      gone = true;
+      toast.classList.add('is-leaving');
       setTimeout(() => {
         if (toast.parentNode) toast.parentNode.removeChild(toast);
-      }, 300);
+      }, 250);
     };
 
     const closeBtn = toast.querySelector('.toast-close');
     if (closeBtn) closeBtn.addEventListener('click', dismiss);
 
     setTimeout(dismiss, duration);
+    return dismiss;
   }
 
   /* ==========================================================================
@@ -10137,7 +10760,12 @@
       const now = new Date();
       const targetDay = top.dayIndex === 6 ? 0 : top.dayIndex + 1;
       let daysAhead = (targetDay - now.getDay() + 7) % 7;
-      if (daysAhead === 0) daysAhead = 7;
+      // Today's slot only counts if it is still at least 15 minutes away; otherwise use next week's.
+      if (daysAhead === 0) {
+        const slotToday = new Date(now);
+        slotToday.setHours(top.hour, 0, 0, 0);
+        if (slotToday.getTime() - now.getTime() < 15 * 60_000) daysAhead = 7;
+      }
 
       const recDate = new Date(now);
       recDate.setDate(now.getDate() + daysAhead);
@@ -10355,7 +10983,68 @@
     // ------------------------------------------------------------------------
     // 6. Composer & Quick Compose Modal: Post Now, Schedule, and Draft Actions
     // ------------------------------------------------------------------------
-    function handleSavePost(statusType, isModal = false) {
+    // Full-screen spinner shown while a post is actually being sent to a network.
+    function showPublishingOverlay(title, hint = '') {
+      let el = $('#publish-overlay');
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'publish-overlay';
+        el.className = 'publish-overlay';
+        el.setAttribute('role', 'alertdialog');
+        el.setAttribute('aria-modal', 'true');
+        el.setAttribute('aria-labelledby', 'publish-overlay-title');
+        el.innerHTML = `
+          <div class="publish-overlay-card">
+            <div class="publish-spinner" aria-hidden="true"></div>
+            <p id="publish-overlay-title" class="publish-overlay-title"></p>
+            <p class="publish-overlay-hint"></p>
+          </div>`;
+        document.body.appendChild(el);
+        requestAnimationFrame(() => el.classList.add('is-visible'));
+      }
+      el.querySelector('.publish-overlay-title').textContent = title;
+      const h = el.querySelector('.publish-overlay-hint');
+      h.textContent = hint;
+      h.hidden = !hint;
+      el.tabIndex = -1;
+      el.focus({ preventScroll: true });
+    }
+    function hidePublishingOverlay() {
+      const el = $('#publish-overlay');
+      if (el) el.remove();
+    }
+
+    // While a post is being sent, lock that composer's action buttons and show progress on the one clicked,
+    // so a slow video upload can't be mistaken for "nothing happened" or be sent twice.
+    const COMPOSER_ACTIONS = { published: 'post-now', scheduled: 'schedule-post', draft: 'save-draft' };
+    const BUSY_LABELS = { published: 'Publishing…', scheduled: 'Scheduling…', draft: 'Saving…' };
+    async function handleSavePost(statusType, isModal = false) {
+      if (state._composerBusy) return;
+      const prefix = isModal ? '#modal-btn-' : '#btn-';
+      const buttons = [...Object.values(COMPOSER_ACTIONS).map(a => $(prefix + a)), isModal ? null : $('#btn-submit-approval')].filter(Boolean);
+      const clicked = $(prefix + COMPOSER_ACTIONS[statusType]);
+      const original = clicked ? clicked.innerHTML : '';
+      state._composerBusy = true;
+      buttons.forEach(b => { b.disabled = true; b.setAttribute('aria-busy', 'true'); });
+      if (clicked && statusType !== 'draft') {
+        clicked.innerHTML = `<i data-lucide="loader" class="animate-spin" aria-hidden="true"></i><span>${BUSY_LABELS[statusType]}</span>`;
+        if (window.lucide && typeof lucide.createIcons === 'function') lucide.createIcons();
+      }
+      try {
+        await savePost(statusType, isModal);
+      } catch (err) {
+        console.error(err);
+        showToast(`Something went wrong: ${err.message || err}. Your post is still in the composer.`, 'error');
+      } finally {
+        hidePublishingOverlay();
+        state._composerBusy = false;
+        buttons.forEach(b => { b.disabled = false; b.removeAttribute('aria-busy'); });
+        if (clicked) clicked.innerHTML = original;
+      }
+    }
+
+    async function savePost(statusType, isModal = false) {
+      if (state._savingPost) return; // a Bluesky publish is in flight; ignore double clicks
       const textarea = isModal
         ? $('#modal-compose-text')
         : ($('#compose-text') || $('textarea[name="compose-text"]'));
@@ -10388,6 +11077,14 @@
         }
       }
 
+      if (statusType !== 'draft' && targetPlatforms.includes('bluesky')) {
+        const graphemes = Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text)).length;
+        if (graphemes > 300) {
+          showToast(`Bluesky posts are limited to 300 characters (this one is ${graphemes}).`, 'error');
+          return;
+        }
+      }
+
       if (statusType === 'published') {
         const names = targetPlatforms.map(p => PLATFORMS[p]?.name || p).join(', ');
         if (!window.confirm(`Publish this post immediately to ${names}?`)) {
@@ -10415,11 +11112,93 @@
         }
       }
 
+      // Bluesky: publish / schedule for real when the account is connected via the server.
+      let bskyMeta = null;
+      if (statusType !== 'draft' && targetPlatforms.includes('bluesky')) {
+        if (isBlueskyLive()) {
+          state._savingPost = true;
+          try {
+            showPublishingOverlay(statusType === 'scheduled' ? 'Scheduling on Bluesky…' : 'Publishing to Bluesky…');
+            bskyMeta = await sendPostToBluesky(text, attachedMedia, statusType, postDate);
+          } catch (err) {
+            showToast(`Bluesky: ${err.message}`, 'error');
+            return; // nothing saved, so the user can fix the problem and retry
+          } finally {
+            state._savingPost = false;
+          }
+        } else if (state.bluesky.account && state.bluesky.account.needsReconnect) {
+          showToast('Your Bluesky connection expired. Reconnect it (Connected Accounts) to post for real.', 'warning');
+          return;
+        } else {
+          showToast('Bluesky isn\'t connected for real yet, so the Bluesky copy is saved in the demo only.', 'warning');
+        }
+      }
+
+      // Facebook / Instagram (Meta) and LinkedIn / X / TikTok / YouTube: publish or schedule for real
+      // on every platform that is connected through the server.
+      const metaMeta = {};      // results per platform (field name kept for Meta)
+      const socialMeta = {};
+      const metaFailed = new Set(); // live platforms that failed or weren't attempted: not saved locally
+      const serverPlatforms = [...META_PLATFORMS, ...SOCIAL_PLATFORMS];
+      const liveTargets = statusType === 'draft' ? [] : targetPlatforms.filter(p => serverPlatforms.includes(p));
+      if (liveTargets.length) {
+        const isLive = (p) => (META_PLATFORMS.includes(p) ? isMetaLive(p) : isSocialLive(p));
+        const live = liveTargets.filter(isLive);
+        const hasImage = attachedMedia.some(m => m.type !== 'video' && /^data:image\//.test(m.dataUrl || ''));
+        const videoCount = attachedMedia.filter(m => m.type === 'video' && /^data:video\//.test(m.dataUrl || '')).length;
+        if (live.includes('instagram') && !hasImage) {
+          showToast('Instagram posts need at least one image (JPEG). Attach one or deselect Instagram.', 'warning');
+          return;
+        }
+        const needsVideo = live.filter(p => SOCIAL_VIDEO_ONLY.includes(p));
+        if (needsVideo.length && (videoCount !== 1 || hasImage)) {
+          showToast(`${needsVideo.map(socialName).join(' and ')} ${needsVideo.length > 1 ? 'need' : 'needs'} exactly one video and no images. Attach one video or deselect ${needsVideo.length > 1 ? 'them' : 'it'}.`, 'warning');
+          return;
+        }
+        if (live.includes('youtube') && !text) {
+          showToast('Write a title for the YouTube video (the first line becomes the title).', 'warning');
+          return;
+        }
+        if (state.meta.account && state.meta.account.needsReconnect && liveTargets.some(p => META_PLATFORMS.includes(p))) {
+          showToast('Your Facebook/Instagram connection expired. Reconnect it to post for real.', 'warning');
+          return;
+        }
+        const expired = liveTargets.filter(p => SOCIAL_PLATFORMS.includes(p) && state.social.accounts[p] && state.social.accounts[p].needsReconnect);
+        if (expired.length) {
+          showToast(`Your ${expired.map(socialName).join(' and ')} connection expired. Reconnect it to post for real.`, 'warning');
+          return;
+        }
+        state._savingPost = true;
+        try {
+          for (const platform of live) {
+            const name = socialName(platform);
+            const slow = statusType !== 'scheduled' && videoCount > 0;
+            showPublishingOverlay(`${statusType === 'scheduled' ? 'Scheduling on' : 'Publishing to'} ${name}…`, slow ? 'Uploading a video can take a minute or two. Keep this page open.' : '');
+            try {
+              if (META_PLATFORMS.includes(platform)) metaMeta[platform] = await sendPostToMeta(platform, text, attachedMedia, statusType, postDate);
+              else socialMeta[platform] = await sendPostToSocial(platform, text, attachedMedia, statusType, postDate, threadReplies);
+            } catch (err) {
+              hidePublishingOverlay();
+              const done = [...Object.keys(metaMeta), ...Object.keys(socialMeta)].map(socialName);
+              showToast(`${name}: ${err.message}${done.length ? ` (already ${statusType === 'scheduled' ? 'scheduled' : 'posted'} on ${done.join(', ')})` : ''}`, 'error');
+              if (!done.length && !bskyMeta) return; // nothing sent anywhere: let the user fix and retry
+              live.slice(live.indexOf(platform)).forEach(pf => metaFailed.add(pf));
+              break;
+            }
+          }
+        } finally {
+          state._savingPost = false;
+        }
+        const demoOnly = liveTargets.filter(p => !live.includes(p));
+        if (demoOnly.length) showToast(`${demoOnly.map(socialName).join(' and ')} ${demoOnly.length > 1 ? 'aren\'t' : 'isn\'t'} connected for real yet, so ${demoOnly.length > 1 ? 'those copies are' : 'that copy is'} saved in the demo only.`, 'warning');
+      }
+
       const firstCommentEl = !isModal ? $('#compose-first-comment') : null;
       const firstComment = firstCommentEl ? firstCommentEl.value.trim() : '';
 
       // Save a post record for each selected platform
       targetPlatforms.forEach(pKey => {
+        if (metaFailed.has(pKey)) return; // failed to post there for real; don't pretend it was
         const isThread = pKey === 'twitter' && threadReplies.length > 0;
         const supportsFirstComment = ['instagram', 'linkedin', 'facebook', 'threads'].includes(pKey);
         const newPost = {
@@ -10434,7 +11213,10 @@
           media: attachedMedia.map(m => ({ name: m.name, type: m.type, dataUrl: m.dataUrl })),
           topics: ['product'],
           hashtags: ['#NovaTech'],
-          engagement: { likes: 0, comments: 0, shares: 0, reach: 0 }
+          engagement: { likes: 0, comments: 0, shares: 0, reach: 0 },
+          ...(pKey === 'bluesky' && bskyMeta ? { bsky: bskyMeta } : {}),
+          ...(metaMeta[pKey] ? { meta: metaMeta[pKey] } : {}),
+          ...(socialMeta[pKey] ? { social: socialMeta[pKey] } : {})
         };
         state.posts.unshift(newPost);
 
@@ -10469,10 +11251,14 @@
         closeComposeModal();
       }
 
+      const savedNames = targetPlatforms.filter(p => !metaFailed.has(p)).map(socialName).join(', ');
+      const failedNames = [...metaFailed].map(socialName).join(', ');
       if (statusType === 'published') {
-        showToast('Post successfully published across selected channels!', 'success');
+        if (failedNames) showToast(`Published to ${savedNames}. Not posted to ${failedNames}; see the error above.`, 'warning');
+        else showToast(`Published to ${savedNames}.`, 'success');
       } else if (statusType === 'scheduled') {
-        showToast(`Publication scheduled for ${formatDate(postDate, true)}`, 'success');
+        if (failedNames) showToast(`Scheduled on ${savedNames} for ${formatDate(postDate, true)}. Not scheduled on ${failedNames}; see the error above.`, 'warning');
+        else showToast(`Scheduled on ${savedNames} for ${formatDate(postDate, true)}.`, 'success');
       } else {
         showToast('Draft successfully saved.', 'info');
       }
@@ -10731,10 +11517,35 @@
       const cancelBtn = e.target.closest('.btn-cancel-scheduled');
       if (cancelBtn) {
         const postId = cancelBtn.getAttribute('data-post-id');
-        state.posts = state.posts.filter(p => p.id !== postId);
-        renderScheduledList();
-        renderDashboard();
-        showToast('Scheduled publication cancelled.', 'info');
+        const post = state.posts.find(p => p.id === postId);
+        const removeLocal = () => {
+          state.posts = state.posts.filter(p => p.id !== postId);
+          storage.set(STORAGE_KEYS.USER_POSTS, state.posts.filter(p => p.id.length === 36));
+          renderScheduledList();
+          renderDashboard();
+          showToast('Scheduled publication cancelled.', 'info');
+        };
+        if (post && post.social && post.social.jobId) {
+          // Live LinkedIn / X / TikTok / YouTube post: cancel on the server first.
+          cancelBtn.disabled = true;
+          socialApi(`/posts/${post.social.jobId}`, { method: 'DELETE' })
+            .then(removeLocal)
+            .catch(err => { cancelBtn.disabled = false; showToast(`Couldn't cancel the scheduled post: ${err.message}`, 'error'); });
+        } else if (post && post.meta && post.meta.jobId) {
+          // Live Facebook/Instagram post: cancel on the server first.
+          cancelBtn.disabled = true;
+          metaApi(`/posts/${post.meta.jobId}`, { method: 'DELETE' })
+            .then(removeLocal)
+            .catch(err => { cancelBtn.disabled = false; showToast(`Couldn't cancel the scheduled post: ${err.message}`, 'error'); });
+        } else if (post && post.bsky && post.bsky.jobId) {
+          // Live Bluesky post: cancel it on the server first, or the worker would still publish it.
+          cancelBtn.disabled = true;
+          bskyApi(`/posts/${post.bsky.jobId}`, { method: 'DELETE' })
+            .then(removeLocal)
+            .catch(err => { cancelBtn.disabled = false; showToast(`Couldn't cancel the Bluesky post: ${err.message}`, 'error'); });
+        } else {
+          removeLocal();
+        }
       }
     });
 
@@ -12119,6 +12930,59 @@
 
     // 7B. Render Connected Accounts in sidebar
     renderConnectedAccountsList();
+
+    // 7B-2. Real integrations (Bluesky, Meta): load connection, scheduled-post status and stats,
+    // then refresh every minute while the tab is visible.
+    // If the server has ended this session (signed out elsewhere, suspended or closed account),
+    // leave the workspace instead of showing an app where every action fails.
+    async function checkServerSession() {
+      try {
+        const res = await fetch('/api/public/me', { credentials: 'same-origin', cache: 'no-store' });
+        if (res.ok) return;
+        const data = await res.json().catch(() => ({}));
+        if (data.code === 'session_expired' || data.code === 'account_inactive') {
+          if (window.SocialPulseAuth) window.SocialPulseAuth.logoutCustomer();
+          window.location.href = `/landing.html?oauth_error=${data.code === 'account_inactive' ? 'suspended' : 'session_expired'}`;
+        }
+      } catch { /* offline: try again next time */ }
+    }
+    checkServerSession();
+    syncBluesky();
+    handleMetaReturnParams();
+    syncMeta();
+    handleSocialReturnParams();
+    syncSocial();
+    setInterval(() => { if (!document.hidden) { checkServerSession(); syncBluesky(); syncMeta(); syncSocial(); } }, 60_000);
+
+    // TikTok / YouTube visibility picker in the Connected Accounts list
+    document.addEventListener('change', (e) => {
+      const sel = e.target.closest && e.target.closest('.social-privacy-select');
+      if (!sel) return;
+      const platform = sel.getAttribute('data-social-platform');
+      socialApi(`/${platform}/settings`, { method: 'POST', body: JSON.stringify({ privacy: sel.value }) })
+        .then(({ account }) => {
+          state.social.accounts[platform] = account;
+          renderConnectedAccountsList();
+          showToast(`${socialName(platform)} visibility updated.`, 'success');
+        })
+        .catch(err => showToast(err.message, 'error'));
+    });
+
+    // Facebook Page / Instagram account picker in the Connected Accounts list
+    document.addEventListener('change', (e) => {
+      const sel = e.target.closest && e.target.closest('.meta-target-select');
+      if (!sel) return;
+      const body = sel.getAttribute('data-meta-target') === 'ig' ? { igPageId: sel.value } : { pageId: sel.value };
+      metaApi('/select', { method: 'POST', body: JSON.stringify(body) })
+        .then(({ account }) => {
+          state.meta.account = account;
+          state.connectedAccounts = (state.connectedAccounts || []).filter(a => !META_PLATFORMS.includes(a.platform));
+          persistConnectedAccounts();
+          return syncMeta({ quiet: false });
+        })
+        .then(() => showToast('Posting target updated.', 'success'))
+        .catch(err => showToast(err.message, 'error'));
+    });
 
     // 7C. Initialize Collapsible Sidebar Sections from saved state
     initSidebarSections();
